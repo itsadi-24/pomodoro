@@ -7,9 +7,38 @@ export type SceneId =
   | 'night' | 'aurora' | 'rain' | 'forest' | 'sunset'
   | 'sea' | 'snow' | 'fireflies' | 'peaks' | 'desert'
   | 'photo';
-export type SoundId = 'rain' | 'waves' | 'wind' | 'fire' | 'brown' | 'white';
+export type SoundId =
+  | 'rain'
+  | 'tent'
+  | 'thunder'
+  | 'waves'
+  | 'waterfall'
+  | 'wind'
+  | 'fire'
+  | 'forest'
+  | 'night'
+  | 'chimes'
+  | 'fan'
+  | 'pink'
+  | 'brown'
+  | 'white';
 export type DrawerTab = 'today' | 'stats' | 'sounds' | 'looks' | 'settings';
-export const SOUND_IDS: SoundId[] = ['rain', 'waves', 'wind', 'fire', 'brown', 'white'];
+export const SOUND_IDS: SoundId[] = [
+  'rain',
+  'tent',
+  'thunder',
+  'waves',
+  'waterfall',
+  'wind',
+  'fire',
+  'forest',
+  'night',
+  'chimes',
+  'fan',
+  'pink',
+  'brown',
+  'white',
+];
 
 export interface SoundsSettings {
   master: number;

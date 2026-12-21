@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_SETTINGS, SOUND_IDS, type SoundId, type SoundsSettings } from '@/stores/settings';
-import { channelGain, channelLevel, createSoundEngine, loopNoise, soundsLabel } from './sounds';
+import { channelGain, channelLevel, createSoundEngine, loopNoise, makeSeamlessBuffer, SAMPLE_URLS, soundsLabel } from './sounds';
 
 const mixWith = (on: Partial<Record<SoundId, number>>, master = 0.7): SoundsSettings => ({
   master,
@@ -66,8 +66,8 @@ class FakeSource extends FakeNode {
   start() {
     this.started = true;
   }
-  stop() {
-    this.stopped = true;
+  stop(when?: number) {
+    if (when === undefined) this.stopped = true;
   }
   setPeriodicWave() {}
 }
@@ -138,6 +138,7 @@ describe('soundsLabel', () => {
   it('names the channels that are on, in channel order', () => {
     expect(soundsLabel(mixWith({ waves: 0.5, rain: 0.5 }))).toBe('Rain + Waves');
     expect(soundsLabel(mixWith({ white: 0.5, brown: 0.5, fire: 0.5 }))).toBe('Fire + Brown noise + White noise');
+    expect(soundsLabel(mixWith({ night: 0.4, thunder: 0.6, waterfall: 0.5 }))).toBe('Thunder + Waterfall + Night');
   });
   it('is null when nothing is on', () => {
     expect(soundsLabel(DEFAULT_SETTINGS.sounds)).toBeNull();
@@ -292,11 +293,27 @@ describe('createSoundEngine', () => {
     expect(chainNodes.every((n) => n.outputs.length === 0)).toBe(true);
   });
 
-  it('every channel builds its own graph and all six can play together', () => {
+  it('every channel builds its own graph and all channels can play together', () => {
     const e = engine();
-    e.setMix(mixWith({ rain: 0.5, waves: 0.5, wind: 0.5, fire: 0.5, brown: 0.5, white: 0.5 }));
-    expect(channelGains(ctx)).toHaveLength(6);
+    const all = Object.fromEntries(SOUND_IDS.map((id) => [id, 0.5])) as Partial<Record<SoundId, number>>;
+    e.setMix(mixWith(all));
+    expect(channelGains(ctx)).toHaveLength(SOUND_IDS.length);
     for (const g of channelGains(ctx)) expect(lastTarget(g.gain)?.[1]).toBeGreaterThan(0);
+  });
+
+  it.each(['thunder', 'waterfall', 'forest', 'night'] as const)('schedules organic %s events and disconnects them on end', (id) => {
+    const e = engine();
+    e.setMix(mixWith({ [id]: 0.5 }));
+    const before = ctx.nodes.length;
+    ctx.currentTime = 1;
+    vi.advanceTimersByTime(1000);
+    const oneshots = sources(ctx).filter((s) => !s.loop && ctx.nodes.indexOf(s) >= before);
+    expect(oneshots.length).toBeGreaterThan(0);
+    const first = oneshots[0];
+    const chainNodes = ctx.nodes.slice(ctx.nodes.indexOf(first), ctx.nodes.indexOf(first) + 4);
+    expect(chainNodes.every((n) => n.outputs.length === 1)).toBe(true);
+    first.onended?.();
+    expect(chainNodes.every((n) => n.outputs.length === 0)).toBe(true);
   });
 
   it('calibrated levels stay comfortable: louder sliders are louder, and nothing exceeds unity', () => {
@@ -387,5 +404,107 @@ describe('createSoundEngine', () => {
     vi.advanceTimersByTime(3000);
     expect(ctx.nodes.length).toBe(count);
     expect(e.isRunning()).toBe(false);
+  });
+});
+
+describe('sample playback', () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('makeSeamlessBuffer crossfades tail into head and sets loopEnd', () => {
+    const data = new Float32Array(1200);
+    data.fill(1, 0, 1000);
+    data.fill(0, 1000, 1200);
+    const buf = {
+      numberOfChannels: 1,
+      length: data.length,
+      sampleRate: 1000,
+      duration: data.length / 1000,
+      getChannelData: () => data,
+    } as unknown as AudioBuffer;
+    const loop = makeSeamlessBuffer(buf);
+    // fade = min(400, floor(1200 / 6)) = 200 -> loopEnd = 1000 / 1000 = 1.0 s
+    expect(loop.loopEnd).toBeCloseTo(1.0);
+    // Start of head blended with tail (0): sin(0) * 1 + cos(0) * 0 = 0
+    expect(data[0]).toBeCloseTo(0);
+    // Middle of fade: equal-power blend around 0.707
+    expect(data[100]).toBeCloseTo(Math.SQRT1_2, 2);
+  });
+
+  it('loads and caches MP3 samples when decodeAudioData is available', async () => {
+    const sampleBuf = {
+      numberOfChannels: 1,
+      length: 4000,
+      sampleRate: 1000,
+      duration: 4,
+      getChannelData: () => new Float32Array(4000),
+    } as unknown as AudioBuffer;
+    const decodeAudioData = vi.fn(async () => sampleBuf);
+    const fetchMock = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const sampleCtx = Object.assign(new FakeContext(), { decodeAudioData });
+    const e = createSoundEngine(sampleCtx as unknown as AudioContext);
+    e.setMix(mixWith({ rain: 0.6 }));
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledWith(SAMPLE_URLS.rain);
+    expect(decodeAudioData).toHaveBeenCalledTimes(1);
+    const loopSrcs = loops(sampleCtx).filter((s) => s.loop);
+    expect(loopSrcs).toHaveLength(1);
+    expect(loopSrcs[0].started).toBe(true);
+    e.dispose();
+  });
+
+  it('falls back to synthesised playback if loading a sample fails', async () => {
+    const decodeAudioData = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
+
+    const sampleCtx = Object.assign(new FakeContext(), { decodeAudioData });
+    const e = createSoundEngine(sampleCtx as unknown as AudioContext);
+    e.setMix(mixWith({ rain: 0.6 }));
+    await flush();
+
+    expect(decodeAudioData).not.toHaveBeenCalled();
+    expect(loops(sampleCtx).length).toBeGreaterThan(0);
+    e.dispose();
+  });
+
+  it('rebuilds a sample channel on resume if pauseAll occurred while loading', async () => {
+    let resolveFetch!: (v: unknown) => void;
+    const sampleBuf = {
+      numberOfChannels: 1,
+      length: 4000,
+      sampleRate: 1000,
+      duration: 4,
+      getChannelData: () => new Float32Array(4000),
+    } as unknown as AudioBuffer;
+    const decodeAudioData = vi.fn(async () => sampleBuf);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    const sampleCtx = Object.assign(new FakeContext(), { decodeAudioData });
+    const e = createSoundEngine(sampleCtx as unknown as AudioContext);
+    e.setMix(mixWith({ rain: 0.6 }));
+    // Pause before fetch completes, then resume before teardown timer.
+    e.pauseAll();
+    e.resume();
+    resolveFetch({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    await flush();
+
+    const loopSrcs = loops(sampleCtx).filter((s) => s.loop);
+    expect(loopSrcs).toHaveLength(1);
+    expect(loopSrcs[0].started).toBe(true);
+    e.dispose();
   });
 });

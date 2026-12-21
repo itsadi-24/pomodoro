@@ -1,7 +1,26 @@
 'use client';
 
 import { memo } from 'react';
-import { AudioLines, AudioWaveform, CloudRain, Flame, Pause, Play, Volume2, Waves, Wind, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  AudioLines,
+  AudioWaveform,
+  Bell,
+  CloudLightning,
+  CloudRain,
+  Droplets,
+  Fan,
+  Flame,
+  MoonStar,
+  Pause,
+  Play,
+  Tent,
+  Trees,
+  Volume2,
+  Waves,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
 import { SOUND_IDS, useSettings, type SoundId, type SoundsSettings } from '@/stores/settings';
 import { SOUND_NAMES } from '@/lib/sounds';
 import { anySoundOn, startSounds, useSounds } from '@/hooks/useSoundEngine';
@@ -9,16 +28,24 @@ import { Switch } from '@/components/ui/Switch';
 
 const ICONS: Record<SoundId, LucideIcon> = {
   rain: CloudRain,
+  tent: Tent,
+  thunder: CloudLightning,
   waves: Waves,
+  waterfall: Droplets,
   wind: Wind,
   fire: Flame,
+  forest: Trees,
+  night: MoonStar,
+  chimes: Bell,
+  fan: Fan,
+  pink: Activity,
   brown: AudioWaveform,
   white: AudioLines,
 };
 
 const slider = 'h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)] transition-opacity';
 
-/** Six synthesised background sounds, each with a switch and a volume, a master volume and Pause all. */
+/** Background sounds, each with a switch and a volume, a master volume and Pause all. */
 export const SoundsPanel = memo(function SoundsPanel() {
   const sounds = useSettings((s) => s.sounds);
   const set = useSettings((s) => s.set);
@@ -115,7 +142,7 @@ export const SoundsPanel = memo(function SoundsPanel() {
         <span className="w-11 shrink-0" aria-hidden />
       </div>
 
-      <p className="text-xs text-faint">Sounds are generated in your browser</p>
+      <p className="text-xs text-faint">Real ambient recordings &amp; in-browser noise</p>
     </section>
   );
 });

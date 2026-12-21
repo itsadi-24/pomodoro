@@ -104,11 +104,13 @@ function recordStopped(s: TimerState, now: number) {
   });
 }
 
-/** Next mode; a skipped focus right after a long break doesn't earn another long break. */
+/** Next mode after a completed session. */
 function pickNext(finished: Mode, focusToday: number, lastBreak: TimerState['lastBreak']): Mode {
   const next = nextMode(finished, focusToday, useSettings.getState().longEvery);
   return next === 'long' && lastBreak === 'long' ? 'short' : next;
 }
+
+const SKIP_NEXT: Record<Mode, Mode> = { focus: 'short', short: 'long', long: 'focus' };
 
 const breakAfter = (finished: Mode, prev: TimerState['lastBreak'], focusCompleted: boolean): TimerState['lastBreak'] =>
   finished === 'focus' ? (focusCompleted ? null : prev) : finished;
@@ -210,7 +212,7 @@ export const useTimer = create<TimerStore>()(
           const s = get();
           recordStopped(s, now);
           const counts = rollCounts(s.todayCounts, now);
-          const next = pickNext(s.mode, counts.focus, s.lastBreak);
+          const next = SKIP_NEXT[s.mode];
           const base = { ...idleFields(next), todayCounts: counts, lastBreak: breakAfter(s.mode, s.lastBreak, false) };
           const auto = s.status !== 'idle' && shouldAutoStart(next);
           set(auto ? { ...base, ...runningFields(base.plannedSec, now) } : base);

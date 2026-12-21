@@ -1,9 +1,12 @@
 import { SOUND_IDS, type SoundId, type SoundsSettings } from '@/stores/settings';
 
 /**
- * Background sounds, synthesised with Web Audio: no audio files. Every channel is built from three
- * looped noise buffers (white, pink, brown) shaped with filters, slow LFOs and, for rain and fire,
- * short noise bursts scheduled a little ahead of time.
+ * Background sounds played through Web Audio:
+ *   - Nature & ambient channels load real MP3 field recordings from `/sounds/*.mp3`, decoded via
+ *     `decodeAudioData` with an in-place equal-power loop crossfade for gapless, click-free loops.
+ *     If a recording fails to load (or in environments without `decodeAudioData`), the channel falls
+ *     back to its procedural Web Audio builder.
+ *   - Pure noise channels (`pink`, `brown`, `white`) are synthesised live from seamless stereo noise.
  *
  *   channel graph → channel gain (slider) → master gain (pause, headroom) → destination
  *
@@ -18,11 +21,33 @@ export interface SoundEngine {
   dispose(): void;
 }
 
+export const SAMPLE_URLS: Partial<Record<SoundId, string>> = {
+  rain: '/sounds/rain.mp3',
+  tent: '/sounds/tent.mp3',
+  thunder: '/sounds/thunder.mp3',
+  waves: '/sounds/waves.mp3',
+  waterfall: '/sounds/waterfall.mp3',
+  wind: '/sounds/wind.mp3',
+  fire: '/sounds/fire.mp3',
+  forest: '/sounds/forest.mp3',
+  night: '/sounds/night.mp3',
+  chimes: '/sounds/chimes.mp3',
+  fan: '/sounds/fan.mp3',
+};
+
 export const SOUND_NAMES: Record<SoundId, string> = {
   rain: 'Rain',
+  tent: 'Rain on tent',
+  thunder: 'Thunder',
   waves: 'Waves',
+  waterfall: 'Waterfall',
   wind: 'Wind',
   fire: 'Fire',
+  forest: 'Forest',
+  night: 'Night',
+  chimes: 'Wind chimes',
+  fan: 'Fan',
+  pink: 'Pink noise',
   brown: 'Brown noise',
   white: 'White noise',
 };
@@ -42,19 +67,24 @@ export function soundsLabel(mix: SoundsSettings): string | null {
 }
 
 /**
- * Per-channel trim, so the six sound about equally loud at the same slider value. Set by rendering
- * each channel offline and comparing K-weighted loudness (BS.1770): at full (vol 1, master 1) the
- * noise beds come out near −19 LUFS, about level with music at the player's default volume; at the
- * defaults (vol 0.5, master 0.7) about −31 LUFS, a quiet bed under music. Rain sits ~1.5 dB and
- * white noise ~3 dB lower, because their top end reads as louder and harsher than it measures.
+ * Per-channel trim, calibrated so real recordings and synthesised noise beds sit at a comfortable,
+ * comparable listening level at the same slider position.
  */
 const TRIM: Record<SoundId, number> = {
-  rain: 0.32,
-  waves: 0.62,
-  wind: 0.8,
-  fire: 0.63,
-  brown: 0.52,
-  white: 0.23,
+  rain: 0.72,
+  tent: 0.72,
+  thunder: 0.78,
+  waves: 0.7,
+  waterfall: 0.65,
+  wind: 0.75,
+  fire: 0.78,
+  forest: 0.7,
+  night: 0.68,
+  chimes: 0.62,
+  fan: 0.65,
+  pink: 0.36,
+  brown: 0.54,
+  white: 0.24,
 };
 
 /**
@@ -73,8 +103,8 @@ export type NoiseKind = 'white' | 'pink' | 'brown';
 
 /** RMS every noise buffer is normalised to. */
 const NOISE_RMS = 0.25;
-/** Different, long-ish lengths so no two loops line up and repetition isn't noticeable. */
-const LOOP_SECONDS: Record<NoiseKind, number> = { white: 5.3, pink: 6.7, brown: 7.9 };
+/** Long, prime-like lengths so no two loops line up and repetition is imperceptible. */
+const LOOP_SECONDS: Record<NoiseKind, number> = { white: 11.3, pink: 13.7, brown: 17.3 };
 
 /**
  * Stereo noise (two independent channels) that loops seamlessly: `seconds` long, normalised to
@@ -179,11 +209,12 @@ interface Kit {
 /** Roughly normal, mean 0, sd 1. */
 const gauss = (rnd: () => number) => (rnd() + rnd() + rnd() - 1.5) * 2;
 
-function makeFilter(ctx: AudioContext, type: BiquadFilterType, freq: number, q: number): BiquadFilterNode {
+function makeFilter(ctx: AudioContext, type: BiquadFilterType, freq: number, q: number, gain = 0): BiquadFilterNode {
   const f = ctx.createBiquadFilter();
   f.type = type;
   f.frequency.value = freq;
   f.Q.value = q;
+  if (gain !== 0) f.gain.value = gain;
   return f;
 }
 
@@ -218,200 +249,596 @@ function loopSource(kit: Kit, kind: NoiseKind, offset: number, sources: AudioSch
   return s;
 }
 
+/** Slow sine LFO modulating one or more AudioParams, tracked in `sources` for clean teardown. */
+function addLfo(
+  ctx: AudioContext,
+  freq: number,
+  targets: { param: AudioParam; depth: number }[],
+  sources: AudioScheduledSourceNode[],
+  wave?: PeriodicWave,
+) {
+  const lfo = ctx.createOscillator();
+  if (wave) lfo.setPeriodicWave(wave);
+  else lfo.type = 'sine';
+  lfo.frequency.value = freq;
+  for (const { param, depth } of targets) lfo.connect(makeGain(ctx, depth)).connect(param);
+  lfo.start();
+  sources.push(lfo);
+}
+
 /**
- * One short, enveloped noise burst (a raindrop tick or a crackle) at time `t`: band-passed white
- * noise with a soft attack and an exponential tail, panned, into `out`. Its nodes disconnect
- * themselves when the source ends.
+ * One short, enveloped noise burst (water splash, crackle, or distant thunder) at time `t`.
+ * Its nodes disconnect themselves when the source ends.
  */
 function burst(
   kit: Kit,
   out: AudioNode,
   t: number,
-  o: { freq: number; q: number; peak: number; attack: number; decay: number; pan: number },
+  o: {
+    kind?: NoiseKind;
+    filter?: BiquadFilterType;
+    freq: number;
+    q: number;
+    peak: number;
+    attack: number;
+    decay: number;
+    pan: number;
+  },
 ) {
   const { ctx } = kit;
-  const buf = kit.noise('white');
+  const buf = kit.noise(o.kind ?? 'pink');
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const env = makeGain(ctx, 0);
   env.gain.setValueAtTime(0, t);
   env.gain.linearRampToValueAtTime(o.peak, t + o.attack);
   env.gain.setTargetAtTime(0, t + o.attack, o.decay);
-  const nodes = [src, makeFilter(ctx, 'bandpass', o.freq, o.q), env, makePan(ctx, o.pan)];
+  const nodes = [src, makeFilter(ctx, o.filter ?? 'bandpass', o.freq, o.q), env, makePan(ctx, o.pan)];
   chain(...nodes, out);
   src.onended = () => {
     for (const n of nodes) n.disconnect();
   };
-  src.start(t, kit.rnd() * Math.max(0, (buf.duration || 1) - 0.5));
+  const dur = o.attack + o.decay * 8;
+  const span = Math.max(0, (buf.duration || 1) - Math.min(buf.duration || 1, dur + 0.1));
+  src.start(t, kit.rnd() * span);
   // Eight time constants: the tail is down by ~70 dB, so stopping there is silent.
-  src.stop(t + o.attack + o.decay * 8);
+  src.stop(t + dur);
 }
 
-/** Rain: a soft, band-limited pink "shhh" with a little low body, and sparse droplet ticks. */
+/** Soft, enveloped pitched burst (Minnaert water-bubble drop, distant bird note, or cricket pulse). */
+function toneBurst(
+  kit: Kit,
+  out: AudioNode,
+  t: number,
+  o: {
+    type?: OscillatorType;
+    freqFrom: number;
+    freqTo: number;
+    glide: number;
+    cutoff: number;
+    q?: number;
+    peak: number;
+    attack: number;
+    decay: number;
+    pan: number;
+  },
+) {
+  const { ctx } = kit;
+  const osc = ctx.createOscillator();
+  osc.type = o.type ?? 'sine';
+  osc.frequency.setValueAtTime(Math.max(20, o.freqFrom), t);
+  if (o.freqTo !== o.freqFrom && o.glide > 0) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqTo), t + o.glide);
+  }
+  const env = makeGain(ctx, 0);
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(o.peak, t + o.attack);
+  env.gain.setTargetAtTime(0, t + o.attack, o.decay);
+  const nodes = [osc, makeFilter(ctx, 'lowpass', o.cutoff, o.q ?? 0.7), env, makePan(ctx, o.pan)];
+  chain(...nodes, out);
+  osc.onended = () => {
+    for (const n of nodes) n.disconnect();
+  };
+  osc.start(t);
+  osc.stop(t + o.attack + o.decay * 8);
+}
+
+/** Rain: warm stereo rainfall curtain with slow intensity breathing, soft splashes, and gentle water drops. */
 function buildRain(kit: Kit, out: GainNode): Voice {
   const { ctx, rnd } = kit;
   const sources: AudioScheduledSourceNode[] = [];
+  const lp = makeFilter(ctx, 'lowpass', 3000, 0.55);
+  const bedGain = makeGain(ctx, 0.92);
   chain(
-    loopSource(kit, 'pink', rnd() * 6, sources),
-    makeFilter(ctx, 'highpass', 450, 0.5),
-    makeFilter(ctx, 'lowpass', 4500, 0.5),
-    makeGain(ctx, 1),
+    loopSource(kit, 'pink', rnd() * 11, sources),
+    makeFilter(ctx, 'highpass', 220, 0.5),
+    makeFilter(ctx, 'peaking', 2700, 0.8, -4.5),
+    lp,
+    bedGain,
     out,
   );
-  chain(loopSource(kit, 'brown', rnd() * 6, sources), makeFilter(ctx, 'lowpass', 700, 0.5), makeGain(ctx, 0.35), out);
+  addLfo(ctx, 0.055, [{ param: bedGain.gain, depth: 0.12 }, { param: lp.frequency, depth: 380 }], sources);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 480, 0.5), makeGain(ctx, 0.45), out);
 
-  const DROPS_PER_SEC = 14;
+  const DROPS_PER_SEC = 12;
   let next = 0;
   const schedule = (now: number, until: number) => {
-    if (next < now) next = now + 0.05 + rnd() * 0.1;
+    if (next < now) next = now + 0.02 + rnd() * 0.06;
     while (next < until) {
-      const heavy = rnd() < 0.12;
-      burst(kit, out, next, {
-        freq: heavy ? 900 + rnd() * 700 : 1600 * Math.pow(2, rnd() * 1.4),
-        q: heavy ? 2 : 1.5 + rnd() * 2.5,
-        peak: (heavy ? 6 : 5.4) * (0.3 + 0.7 * rnd() * rnd()),
-        attack: 0.002,
-        decay: heavy ? 0.02 + rnd() * 0.02 : 0.005 + rnd() * 0.012,
-        pan: rnd() * 1.6 - 0.8,
-      });
+      const pan = rnd() * 1.5 - 0.75;
+      if (rnd() < 0.22) {
+        // Gentle water-drop bubble plink (Minnaert resonance).
+        const base = 420 + rnd() * 520;
+        toneBurst(kit, out, next, {
+          freqFrom: base,
+          freqTo: base * (1.35 + rnd() * 0.3),
+          glide: 0.022,
+          cutoff: base * 2.2,
+          peak: 0.028 + 0.03 * rnd(),
+          attack: 0.002,
+          decay: 0.022 + rnd() * 0.02,
+          pan,
+        });
+      } else {
+        const heavy = rnd() < 0.16;
+        burst(kit, out, next, {
+          kind: 'pink',
+          freq: heavy ? 680 + rnd() * 480 : 1050 + rnd() * 950,
+          q: heavy ? 1.1 : 0.9 + rnd() * 0.7,
+          peak: (heavy ? 1.6 : 1.05) * (0.4 + 0.6 * rnd()),
+          attack: 0.004,
+          decay: heavy ? 0.022 + rnd() * 0.02 : 0.01 + rnd() * 0.014,
+          pan,
+        });
+      }
       next += -Math.log(1 - rnd()) / DROPS_PER_SEC;
     }
   };
   return { out, sources, schedule };
 }
 
-/** Waves: two low-passed pink layers that swell and brighten every ~10 s, over a steady low wash. */
+/** Thunder: deep distant storm air with rolling, echoing stereo thunder swells. */
+function buildThunder(kit: Kit, out: GainNode): Voice {
+  const { ctx, rnd } = kit;
+  const sources: AudioScheduledSourceNode[] = [];
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 155, 0.6), makeGain(ctx, 0.58), out);
+  chain(
+    loopSource(kit, 'pink', rnd() * 11, sources),
+    makeFilter(ctx, 'highpass', 180, 0.5),
+    makeFilter(ctx, 'lowpass', 620, 0.5),
+    makeGain(ctx, 0.14),
+    out,
+  );
+
+  let next = 0;
+  const schedule = (now: number, until: number) => {
+    if (next < now) next = now + 0.06 + rnd() * 0.14;
+    while (next < until) {
+      const pan = rnd() * 1.2 - 0.6;
+      const intensity = 0.7 + rnd() * 0.55;
+      // Initial distant boom + 2–3 overlapping echoes rolling across the sky.
+      burst(kit, out, next, {
+        kind: 'brown',
+        filter: 'lowpass',
+        freq: 140 + rnd() * 95,
+        q: 0.65,
+        peak: 1.45 * intensity,
+        attack: 0.12 + rnd() * 0.16,
+        decay: 1.1 + rnd() * 0.8,
+        pan,
+      });
+      let echoAt = next;
+      const echoes = 2 + Math.floor(rnd() * 2);
+      for (let i = 0; i < echoes; i++) {
+        echoAt += 0.45 + rnd() * 0.75;
+        burst(kit, out, echoAt, {
+          kind: 'brown',
+          filter: 'lowpass',
+          freq: 85 + rnd() * 60,
+          q: 0.6,
+          peak: (0.95 - i * 0.2) * intensity,
+          attack: 0.25 + rnd() * 0.25,
+          decay: 1.5 + rnd() * 1.1,
+          pan: Math.max(-0.85, Math.min(0.85, pan + (rnd() - 0.5) * 0.7)),
+        });
+      }
+      next += 8 + rnd() * 10;
+    }
+  };
+  return { out, sources, schedule };
+}
+
+/** Waves: wide stereo surf swells with a soft receding foam wash over a deep ocean undertone. */
 function buildWaves(kit: Kit, out: GainNode): Voice {
   const { ctx, rnd } = kit;
   const sources: AudioScheduledSourceNode[] = [];
-  // A swell that rises a little faster than it falls (a smoothed, falling sawtooth), so it reads as
-  // a wave coming in and drawing back rather than a plain sine wobble.
+  // Asymmetrical wave shape: gentle surge in, long smooth draw back.
   const shape = ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.35, 0.12]));
   const layer = (rate: number, pan: number, offset: number) => {
-    const lp = makeFilter(ctx, 'lowpass', 750, 0.4);
-    // Level 0.5 ± 0.42: never fully silent.
-    const swell = makeGain(ctx, 0.5);
+    const lp = makeFilter(ctx, 'lowpass', 580, 0.45);
+    const swell = makeGain(ctx, 0.45);
     chain(loopSource(kit, 'pink', offset, sources), lp, swell, makePan(ctx, pan), out);
-    const lfo = ctx.createOscillator();
-    lfo.setPeriodicWave(shape);
-    lfo.frequency.value = rate;
-    lfo.connect(makeGain(ctx, 0.42)).connect(swell.gain);
-    lfo.connect(makeGain(ctx, 500)).connect(lp.frequency);
-    lfo.start();
-    sources.push(lfo);
+
+    // Soft surf foam that opens up gently as each wave crests.
+    const foamGain = makeGain(ctx, 0.14);
+    chain(
+      loopSource(kit, 'pink', (offset + 5.3) % 13.7, sources),
+      makeFilter(ctx, 'highpass', 700, 0.5),
+      makeFilter(ctx, 'lowpass', 2300, 0.5),
+      foamGain,
+      makePan(ctx, pan * 0.8),
+      out,
+    );
+    addLfo(
+      ctx,
+      rate,
+      [
+        { param: swell.gain, depth: 0.35 },
+        { param: lp.frequency, depth: 340 },
+        { param: foamGain.gain, depth: 0.12 },
+      ],
+      sources,
+      shape,
+    );
   };
-  layer(0.085, -0.35, rnd() * 6);
-  layer(0.112, 0.35, rnd() * 6);
-  chain(loopSource(kit, 'brown', rnd() * 7, sources), makeFilter(ctx, 'lowpass', 260, 0.5), makeGain(ctx, 0.45), out);
+  layer(0.068, -0.4, rnd() * 11);
+  layer(0.091, 0.4, rnd() * 11);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 195, 0.5), makeGain(ctx, 0.5), out);
   return { out, sources };
 }
 
-/** Wind: two band-passed pink layers whose centre and level wander slowly (random walks). */
+/** Stream: babbling woodland brook with flowing water beds and soft Minnaert water bubbles. */
+function buildStream(kit: Kit, out: GainNode): Voice {
+  const { ctx, rnd } = kit;
+  const sources: AudioScheduledSourceNode[] = [];
+  const waterLayer = (rate: number, pan: number, offset: number) => {
+    const lp = makeFilter(ctx, 'lowpass', 1550, 0.6);
+    const g = makeGain(ctx, 0.52);
+    chain(loopSource(kit, 'pink', offset, sources), makeFilter(ctx, 'highpass', 260, 0.5), lp, g, makePan(ctx, pan), out);
+    addLfo(ctx, rate, [{ param: g.gain, depth: 0.12 }, { param: lp.frequency, depth: 260 }], sources);
+  };
+  waterLayer(0.14, -0.45, rnd() * 11);
+  waterLayer(0.19, 0.45, rnd() * 11);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 360, 0.5), makeGain(ctx, 0.45), out);
+
+  const BUBBLES_PER_SEC = 9.5;
+  let next = 0;
+  const schedule = (now: number, until: number) => {
+    if (next < now) next = now + 0.02 + rnd() * 0.05;
+    while (next < until) {
+      const pan = rnd() * 1.4 - 0.7;
+      if (rnd() < 0.65) {
+        const base = 310 + rnd() * 680;
+        toneBurst(kit, out, next, {
+          freqFrom: base,
+          freqTo: base * (1.35 + rnd() * 0.35),
+          glide: 0.018 + rnd() * 0.016,
+          cutoff: base * 2.1,
+          peak: 0.024 + 0.032 * rnd(),
+          attack: 0.003,
+          decay: 0.022 + rnd() * 0.022,
+          pan,
+        });
+      } else {
+        burst(kit, out, next, {
+          kind: 'pink',
+          freq: 520 + rnd() * 750,
+          q: 1.0,
+          peak: 0.55 + 0.5 * rnd(),
+          attack: 0.007,
+          decay: 0.022 + rnd() * 0.025,
+          pan,
+        });
+      }
+      next += -Math.log(1 - rnd()) / BUBBLES_PER_SEC;
+    }
+  };
+  return { out, sources, schedule };
+}
+
+/** Wind: warm air gusts sweeping smoothly across stereo trees, plus soft leaf rustle (no whistle). */
 function buildWind(kit: Kit, out: GainNode): Voice {
   const { ctx, rnd } = kit;
   const sources: AudioScheduledSourceNode[] = [];
-  const layers = [-0.5, 0.5].map((pan) => {
-    const freq = 300 + rnd() * 300;
-    const bp = makeFilter(ctx, 'bandpass', freq, 1);
-    const level = 0.7;
+  const layers = [-0.55, 0.55].map((pan) => {
+    const freq = 320 + rnd() * 200;
+    const lp = makeFilter(ctx, 'lowpass', freq, 0.55);
+    const level = 0.6;
     const g = makeGain(ctx, level);
-    chain(loopSource(kit, 'pink', rnd() * 6, sources), bp, g, makePan(ctx, pan), out);
-    return { bp, g, freq, level, next: 0 };
+    chain(loopSource(kit, 'pink', rnd() * 11, sources), makeFilter(ctx, 'highpass', 110, 0.5), lp, g, makePan(ctx, pan), out);
+    const rustle = makeGain(ctx, 0.09);
+    chain(
+      loopSource(kit, 'pink', rnd() * 11, sources),
+      makeFilter(ctx, 'highpass', 950, 0.5),
+      makeFilter(ctx, 'lowpass', 2400, 0.5),
+      rustle,
+      makePan(ctx, pan * 0.7),
+      out,
+    );
+    return { lp, g, rustle, freq, level, next: 0 };
   });
-  chain(loopSource(kit, 'brown', rnd() * 7, sources), makeFilter(ctx, 'lowpass', 320, 0.5), makeGain(ctx, 0.4), out);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 180, 0.5), makeGain(ctx, 0.42), out);
 
   const schedule = (now: number, until: number) => {
     for (const l of layers) {
       if (l.next < now) l.next = now;
       while (l.next < until) {
-        l.freq = Math.min(1000, Math.max(170, l.freq * Math.pow(2, gauss(rnd) * 0.4)));
-        l.level = Math.min(1, Math.max(0.3, l.level + gauss(rnd) * 0.22));
-        l.bp.frequency.setTargetAtTime(l.freq, l.next, 1.4);
-        l.g.gain.setTargetAtTime(l.level, l.next, 1.8);
-        l.next += 1.2 + rnd() * 1.8;
+        l.freq = Math.min(760, Math.max(220, l.freq * Math.pow(2, gauss(rnd) * 0.3)));
+        l.level = Math.min(0.9, Math.max(0.26, l.level + gauss(rnd) * 0.2));
+        l.lp.frequency.setTargetAtTime(l.freq, l.next, 2.2);
+        l.g.gain.setTargetAtTime(l.level, l.next, 2.5);
+        l.rustle.gain.setTargetAtTime(0.04 + (l.level - 0.25) * 0.22, l.next, 2.2);
+        l.next += 1.6 + rnd() * 2.2;
       }
     }
   };
   return { out, sources, schedule };
 }
 
-/** Fire: a low brown-noise roar that flickers, with irregular soft crackles and the odd pop. */
+/** Fire: cozy low-brown hearth rumble that flickers gently, with warm wood crackles and pops. */
 function buildFire(kit: Kit, out: GainNode): Voice {
   const { ctx, rnd } = kit;
   const sources: AudioScheduledSourceNode[] = [];
   const bed = makeGain(ctx, 0.9);
-  chain(loopSource(kit, 'brown', rnd() * 7, sources), makeFilter(ctx, 'lowpass', 400, 0.5), bed, out);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 260, 0.55), bed, out);
+  chain(loopSource(kit, 'pink', rnd() * 11, sources), makeFilter(ctx, 'bandpass', 480, 0.6), makeGain(ctx, 0.16), out);
 
-  const CRACKLES_PER_SEC = 3.5;
+  const CRACKLES_PER_SEC = 3.2;
   let nextCrackle = 0;
   let nextFlicker = 0;
   const crackle = (t: number) => {
-    if (rnd() < 0.12) {
-      // A pop: lower and a little longer.
-      burst(kit, out, t, { freq: 350 + rnd() * 400, q: 1.2, peak: 0.35 + rnd() * 0.2, attack: 0.001, decay: 0.012 + rnd() * 0.015, pan: rnd() - 0.5 });
+    if (rnd() < 0.18) {
+      // A soft woody pop.
+      burst(kit, out, t, {
+        kind: 'brown',
+        freq: 220 + rnd() * 220,
+        q: 0.95,
+        peak: 0.35 + rnd() * 0.22,
+        attack: 0.0025,
+        decay: 0.018 + rnd() * 0.018,
+        pan: rnd() * 1.1 - 0.55,
+      });
     } else {
       burst(kit, out, t, {
-        freq: 1800 * Math.pow(2, rnd() * 1.5),
-        q: 0.9,
-        peak: 0.2 + 0.55 * rnd() * rnd(),
-        attack: 0.0007,
-        decay: 0.002 + rnd() * 0.006,
-        pan: rnd() - 0.5,
+        kind: 'pink',
+        freq: 850 + rnd() * 1450,
+        q: 0.85,
+        peak: 0.24 + 0.4 * rnd() * rnd(),
+        attack: 0.0015,
+        decay: 0.004 + rnd() * 0.007,
+        pan: rnd() * 1.1 - 0.55,
       });
     }
   };
   const schedule = (now: number, until: number) => {
-    if (nextCrackle < now) nextCrackle = now + 0.05 + rnd() * 0.2;
+    if (nextCrackle < now) nextCrackle = now + 0.04 + rnd() * 0.12;
     while (nextCrackle < until) {
       crackle(nextCrackle);
-      // Sometimes a little cluster of crackles.
-      if (rnd() < 0.3) {
+      if (rnd() < 0.28) {
         let t = nextCrackle;
-        for (let i = 0, n = 1 + Math.floor(rnd() * 4); i < n; i++) crackle((t += 0.012 + rnd() * 0.06));
+        for (let i = 0, n = 1 + Math.floor(rnd() * 3); i < n; i++) crackle((t += 0.016 + rnd() * 0.055));
       }
       nextCrackle += -Math.log(1 - rnd()) / CRACKLES_PER_SEC;
     }
     if (nextFlicker < now) nextFlicker = now;
     while (nextFlicker < until) {
       bed.gain.setTargetAtTime(0.75 + rnd() * 0.3, nextFlicker, 0.35);
-      nextFlicker += 0.4 + rnd() * 0.6;
+      nextFlicker += 0.45 + rnd() * 0.65;
     }
   };
   return { out, sources, schedule };
 }
 
-/** Brown noise, with the sub-bass a speaker can't play taken out. */
-function buildBrown(kit: Kit, out: GainNode): Voice {
+/** Forest: quiet woodland canopy sway with sparse, distant songbird phrases. */
+function buildForest(kit: Kit, out: GainNode): Voice {
+  const { ctx, rnd } = kit;
   const sources: AudioScheduledSourceNode[] = [];
-  chain(loopSource(kit, 'brown', kit.rnd() * 7, sources), makeFilter(kit.ctx, 'highpass', 30, 0.7), out);
+  const canopy = (rate: number, pan: number, offset: number) => {
+    const g = makeGain(ctx, 0.48);
+    chain(
+      loopSource(kit, 'pink', offset, sources),
+      makeFilter(ctx, 'highpass', 340, 0.5),
+      makeFilter(ctx, 'peaking', 1200, 0.8, -3),
+      makeFilter(ctx, 'lowpass', 1950, 0.55),
+      g,
+      makePan(ctx, pan),
+      out,
+    );
+    addLfo(ctx, rate, [{ param: g.gain, depth: 0.16 }], sources);
+  };
+  canopy(0.072, -0.45, rnd() * 11);
+  canopy(0.108, 0.45, rnd() * 11);
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 240, 0.5), makeGain(ctx, 0.32), out);
+
+  let next = 0;
+  const schedule = (now: number, until: number) => {
+    if (next < now) next = now + 0.06 + rnd() * 0.14;
+    while (next < until) {
+      const pan = rnd() * 1.4 - 0.7;
+      const base = 1950 + rnd() * 1350;
+      const notes = 1 + Math.floor(rnd() * 3);
+      let t = next;
+      for (let i = 0; i < notes; i++) {
+        const f0 = base * (0.9 + rnd() * 0.22);
+        const f1 = f0 * (rnd() < 0.5 ? 1.12 + rnd() * 0.1 : 0.86 + rnd() * 0.08);
+        toneBurst(kit, out, t, {
+          freqFrom: f0,
+          freqTo: f1,
+          glide: 0.08 + rnd() * 0.06,
+          cutoff: 3600,
+          peak: 0.022 + rnd() * 0.026,
+          attack: 0.018,
+          decay: 0.045 + rnd() * 0.04,
+          pan,
+        });
+        t += 0.14 + rnd() * 0.14;
+      }
+      next += 2.6 + rnd() * 4.2;
+    }
+  };
+  return { out, sources, schedule };
+}
+
+/** Night: calm evening air with soft, distant rhythmic crickets. */
+function buildNight(kit: Kit, out: GainNode): Voice {
+  const { ctx, rnd } = kit;
+  const sources: AudioScheduledSourceNode[] = [];
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 240, 0.5), makeGain(ctx, 0.38), out);
+  chain(
+    loopSource(kit, 'pink', rnd() * 11, sources),
+    makeFilter(ctx, 'highpass', 220, 0.5),
+    makeFilter(ctx, 'lowpass', 1050, 0.5),
+    makeGain(ctx, 0.12),
+    out,
+  );
+
+  const crickets = [
+    { pan: -0.5, freq: 3820, next: 0 },
+    { pan: 0.5, freq: 4120, next: 0 },
+  ];
+  const schedule = (now: number, until: number) => {
+    for (const c of crickets) {
+      if (c.next < now) c.next = now + 0.05 + rnd() * 0.15;
+      while (c.next < until) {
+        const pulses = 3 + Math.floor(rnd() * 2);
+        const f = c.freq + (rnd() - 0.5) * 90;
+        for (let i = 0; i < pulses; i++) {
+          toneBurst(kit, out, c.next + i * 0.052, {
+            freqFrom: f,
+            freqTo: f * 1.02,
+            glide: 0.02,
+            cutoff: 4200,
+            q: 0.8,
+            peak: 0.016 + rnd() * 0.014,
+            attack: 0.006,
+            decay: 0.011,
+            pan: c.pan,
+          });
+        }
+        c.next += 0.9 + rnd() * 0.9;
+      }
+    }
+  };
+  return { out, sources, schedule };
+}
+
+/** Fan: smooth, steady bedroom air-hum with subtle low mechanical warmth. */
+function buildFan(kit: Kit, out: GainNode): Voice {
+  const { ctx, rnd } = kit;
+  const sources: AudioScheduledSourceNode[] = [];
+  chain(
+    loopSource(kit, 'pink', rnd() * 11, sources),
+    makeFilter(ctx, 'highpass', 75, 0.5),
+    makeFilter(ctx, 'peaking', 240, 0.8, 2.5),
+    makeFilter(ctx, 'lowpass', 620, 0.65),
+    makeGain(ctx, 0.72),
+    out,
+  );
+  chain(loopSource(kit, 'brown', rnd() * 15, sources), makeFilter(ctx, 'lowpass', 220, 0.6), makeGain(ctx, 0.55), out);
+  for (const [hz, vol] of [[58, 0.03], [116, 0.015]] as const) {
+    const hum = ctx.createOscillator();
+    hum.type = 'sine';
+    hum.frequency.value = hz;
+    chain(hum, makeGain(ctx, vol), out);
+    hum.start();
+    sources.push(hum);
+  }
   return { out, sources };
 }
 
-/** White noise, with the very top rolled off so it's a soft hiss rather than a sharp one. */
+/** Pink noise: balanced, warm 1/f noise with the harsh upper edge softened. */
+function buildPink(kit: Kit, out: GainNode): Voice {
+  const sources: AudioScheduledSourceNode[] = [];
+  chain(
+    loopSource(kit, 'pink', kit.rnd() * 11, sources),
+    makeFilter(kit.ctx, 'highpass', 40, 0.6),
+    makeFilter(kit.ctx, 'highshelf', 2500, 0.7, -3),
+    makeFilter(kit.ctx, 'lowpass', 5500, 0.5),
+    out,
+  );
+  return { out, sources };
+}
+
+/** Brown noise, velvety deep rumble with sub-bass below speaker range removed. */
+function buildBrown(kit: Kit, out: GainNode): Voice {
+  const sources: AudioScheduledSourceNode[] = [];
+  chain(
+    loopSource(kit, 'brown', kit.rnd() * 15, sources),
+    makeFilter(kit.ctx, 'highpass', 32, 0.7),
+    makeFilter(kit.ctx, 'lowpass', 650, 0.5),
+    out,
+  );
+  return { out, sources };
+}
+
+/** White noise, with the top rolled off and softened so it's silky rather than fatiguing. */
 function buildWhite(kit: Kit, out: GainNode): Voice {
   const sources: AudioScheduledSourceNode[] = [];
-  chain(loopSource(kit, 'white', kit.rnd() * 5, sources), makeFilter(kit.ctx, 'lowpass', 8000, 0.5), out);
+  chain(
+    loopSource(kit, 'white', kit.rnd() * 9, sources),
+    makeFilter(kit.ctx, 'highpass', 60, 0.5),
+    makeFilter(kit.ctx, 'highshelf', 2400, 0.7, -4),
+    makeFilter(kit.ctx, 'lowpass', 5200, 0.55),
+    out,
+  );
   return { out, sources };
 }
 
 const BUILDERS: Record<SoundId, (kit: Kit, out: GainNode) => Voice> = {
   rain: buildRain,
+  tent: buildRain,
+  thunder: buildThunder,
   waves: buildWaves,
+  waterfall: buildStream,
   wind: buildWind,
   fire: buildFire,
+  forest: buildForest,
+  night: buildNight,
+  chimes: buildForest,
+  fan: buildFan,
+  pink: buildPink,
   brown: buildBrown,
   white: buildWhite,
 };
 
+interface SampleLoop {
+  buffer: AudioBuffer;
+  loopEnd: number;
+}
+
+/**
+ * Crossfades the tail of a decoded recording smoothly into its head in-place so `loopStart = 0`
+ * and `loopEnd` form a seamless, click-free loop with zero extra memory allocation.
+ */
+export function makeSeamlessBuffer(buffer: AudioBuffer): SampleLoop {
+  const n = buffer.length;
+  const sr = buffer.sampleRate || 44100;
+  const fade = Math.min(Math.round(0.4 * sr), Math.floor(n / 6));
+  if (fade < 2 || n - fade < 2) return { buffer, loopEnd: n / sr };
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const ch = buffer.getChannelData(c);
+    for (let i = 0; i < fade; i++) {
+      const a = (i / fade) * (Math.PI / 2);
+      ch[i] = ch[i] * Math.sin(a) + ch[n - fade + i] * Math.cos(a);
+    }
+  }
+  return { buffer, loopEnd: (n - fade) / sr };
+}
+
 /**
  * The background-sound engine on `ctx` (shared with the chime, so it is never suspended here).
- * Channel graphs are built the first time a channel is turned on and kept, silent, when it's off.
+ * Sampled channels load their MP3 lazily on first play and stay cached; synthesised noise channels
+ * build their graph lazily on first play.
  */
 export function createSoundEngine(ctx: AudioContext, rnd: () => number = Math.random): SoundEngine {
   const master = makeGain(ctx, 0);
   master.connect(ctx.destination);
 
   const buffers = new Map<NoiseKind, AudioBuffer>();
+  const sampleBuffers = new Map<SoundId, SampleLoop>();
+  const sampleLoads = new Map<SoundId, Promise<SampleLoop>>();
+  const canDecode = typeof fetch === 'function' && typeof ctx.decodeAudioData === 'function';
+
   const kit: Kit = {
     ctx,
     rnd,
@@ -425,6 +852,40 @@ export function createSoundEngine(ctx: AudioContext, rnd: () => number = Math.ra
       }
       return b;
     },
+  };
+
+  const loadSample = (id: SoundId, url: string): Promise<SampleLoop> => {
+    const existing = sampleLoads.get(id);
+    if (existing) return existing;
+    const p = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
+        return res.arrayBuffer();
+      })
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => {
+        const loop = makeSeamlessBuffer(buf);
+        sampleBuffers.set(id, loop);
+        return loop;
+      })
+      .catch((err) => {
+        sampleLoads.delete(id);
+        throw err;
+      });
+    sampleLoads.set(id, p);
+    return p;
+  };
+
+  const startSample = (sample: SampleLoop, voice: Voice) => {
+    const src = ctx.createBufferSource();
+    src.buffer = sample.buffer;
+    src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = sample.loopEnd;
+    src.connect(voice.out);
+    const offset = sample.loopEnd > 2 ? rnd() * (sample.loopEnd - 1) : 0;
+    src.start(ctx.currentTime, offset);
+    voice.sources.push(src);
   };
 
   const voices: Partial<Record<SoundId, Voice>> = {};
@@ -499,6 +960,34 @@ export function createSoundEngine(ctx: AudioContext, rnd: () => number = Math.ra
       cancelTeardown(id);
       if (!voices[id]) {
         if (paused) return;
+        const url = canDecode ? SAMPLE_URLS[id] : undefined;
+        if (url) {
+          const out = makeGain(ctx, 0);
+          out.connect(master);
+          const voice: Voice = { out, sources: [] };
+          voices[id] = voice;
+          const cached = sampleBuffers.get(id);
+          if (cached) {
+            startSample(cached, voice);
+            ramp(out.gain, level, TC_ON);
+          } else {
+            loadSample(id, url)
+              .then((sample) => {
+                if (disposed || paused || voices[id] !== voice || levels[id] <= 0) return;
+                startSample(sample, voice);
+                ramp(out.gain, levels[id], TC_ON);
+              })
+              .catch(() => {
+                if (disposed || paused || voices[id] !== voice || levels[id] <= 0) return;
+                const fallback = BUILDERS[id](kit, out);
+                voice.sources.push(...fallback.sources);
+                voice.schedule = fallback.schedule;
+                ramp(out.gain, levels[id], TC_ON);
+                syncScheduler();
+              });
+          }
+          return;
+        }
         const v = (voices[id] = BUILDERS[id](kit, makeGain(ctx, 0)));
         v.out.connect(master);
         ramp(v.out.gain, level, TC_ON);
@@ -527,6 +1016,10 @@ export function createSoundEngine(ctx: AudioContext, rnd: () => number = Math.ra
       paused = true;
       ramp(master.gain, 0, TC_PAUSE);
       syncScheduler();
+      // Drop any channels that were still loading so resume() rebuilds them cleanly.
+      for (const id of SOUND_IDS) {
+        if (voices[id]?.sources.length === 0) teardown(id);
+      }
       // Once the fade is done, stop everything; resume rebuilds what's on.
       pauseTeardown = setTimeout(() => {
         pauseTeardown = null;

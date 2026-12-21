@@ -10,14 +10,29 @@ beforeEach(() => {
 });
 
 describe('SoundsPanel', () => {
-  it('lists the six sounds, each with a switch and a volume slider, and the honest note', () => {
+  it('lists all fourteen sounds, each with a switch and a volume slider, and the honest note', () => {
     render(<SoundsPanel />);
-    for (const name of ['Rain', 'Waves', 'Wind', 'Fire', 'Brown noise', 'White noise']) {
+    for (const name of [
+      'Rain',
+      'Rain on tent',
+      'Thunder',
+      'Waves',
+      'Waterfall',
+      'Wind',
+      'Fire',
+      'Forest',
+      'Night',
+      'Wind chimes',
+      'Fan',
+      'Pink noise',
+      'Brown noise',
+      'White noise',
+    ]) {
       expect(screen.getByRole('switch', { name })).toHaveProperty('ariaChecked', 'false');
       expect(screen.getByRole('slider', { name: `${name} volume` })).toBeTruthy();
     }
     expect(screen.getByRole('slider', { name: 'Master volume' })).toBeTruthy();
-    expect(screen.getByText('Sounds are generated in your browser')).toBeTruthy();
+    expect(screen.getByText('Real ambient recordings & in-browser noise')).toBeTruthy();
   });
 
   it('switches and sliders update the saved mix', () => {

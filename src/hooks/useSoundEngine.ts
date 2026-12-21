@@ -62,6 +62,9 @@ export function useSoundEngine(): void {
     return () => {
       offUnlock();
       offSettings();
+      engine?.dispose();
+      engine = null;
+      useSounds.setState({ started: false });
     };
   }, []);
 }

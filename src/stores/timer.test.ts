@@ -133,6 +133,19 @@ describe('timer store', () => {
     expect(t().todayCounts.focus).toBe(0);
   });
 
+  it('skip cycles focus -> short -> long -> focus', () => {
+    expect(t().mode).toBe('focus');
+    t().skip(T0);
+    expect(t().mode).toBe('short');
+    expect(t().plannedSec).toBe(300);
+    t().skip(T0);
+    expect(t().mode).toBe('long');
+    expect(t().plannedSec).toBe(900);
+    t().skip(T0);
+    expect(t().mode).toBe('focus');
+    expect(t().plannedSec).toBe(1500);
+  });
+
   it('catchUp records a completion at endsAt for a session that ended while away', () => {
     const endsAt = T0 + sec(1500);
     useTimer.setState({
