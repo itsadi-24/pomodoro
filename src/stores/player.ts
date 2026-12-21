@@ -1,3 +1,4 @@
+import { safeLocalStorage } from '@/lib/storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { db, type Track } from '@/lib/db';
@@ -204,7 +205,7 @@ export const usePlayer = create<PlayerStore>()(
     }),
     {
       name: 'pomodoro-player',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(safeLocalStorage),
       partialize: (s) => ({ volume: s.volume, shuffle: s.shuffle, repeat: s.repeat }),
     },
   ),

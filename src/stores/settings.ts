@@ -1,3 +1,4 @@
+import { safeLocalStorage } from '@/lib/storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Durations } from '@/lib/types';
@@ -92,7 +93,7 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'pomodoro-settings',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(safeLocalStorage),
       partialize: (state): Settings => {
         const { set: _set, replaceAll: _replaceAll, ...settings } = state;
         void _set;

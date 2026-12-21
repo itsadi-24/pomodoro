@@ -1,3 +1,4 @@
+import { safeLocalStorage } from '@/lib/storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { Mode, SessionRecord } from '@/lib/types';
@@ -239,7 +240,7 @@ export const useTimer = create<TimerStore>()(
     },
     {
       name: 'pomodoro-timer',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(safeLocalStorage),
       partialize: (s): TimerState => ({
         mode: s.mode,
         status: s.status,
