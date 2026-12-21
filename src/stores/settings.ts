@@ -6,6 +6,7 @@ import type { Durations } from '@/lib/types';
 export type SceneId =
   | 'night' | 'aurora' | 'rain' | 'forest' | 'sunset'
   | 'sea' | 'snow' | 'fireflies' | 'peaks' | 'desert'
+  | 'lanterns' | 'city' | 'cherry' | 'waterfall'
   | 'photo';
 export type SoundId =
   | 'rain'
@@ -59,7 +60,7 @@ export interface Settings {
   photoId: string | null;
   accent: 'blue' | 'violet' | 'teal' | 'lime' | 'coral' | 'amber';
   timerStyle: 'ring' | 'numbers';
-  ambient: 'off' | 'motes' | 'stars';
+  ambient: 'off' | 'motes' | 'stars' | 'rain' | 'snow' | 'petals' | 'embers';
   /** 0–0.8 */
   dim: number;
   focusMode: boolean;

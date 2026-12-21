@@ -225,8 +225,8 @@ export const LooksPanel = memo(function LooksPanel() {
       </Section>
 
       <Section title="Ambient">
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-white/[0.025] p-1" role="group" aria-label="Ambient effect">
-          {(['off', 'motes', 'stars'] as const).map((a) => {
+        <div className="grid grid-cols-4 gap-1 rounded-xl border border-hairline bg-white/[0.025] p-1" role="group" aria-label="Ambient effect">
+          {(['off', 'motes', 'stars', 'rain', 'snow', 'petals', 'embers'] as const).map((a) => {
             const on = s.ambient === a;
             return (
               <button

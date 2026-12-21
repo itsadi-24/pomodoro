@@ -12,6 +12,10 @@ import { Aurora, AuroraPreview } from './scenes/Aurora';
 import { Forest, ForestPreview } from './scenes/Forest';
 import { Rain, RainPreview } from './scenes/Rain';
 import { Sunset, SunsetPreview } from './scenes/Sunset';
+import { Lanterns, LanternsPreview } from './scenes/Lanterns';
+import { City, CityPreview } from './scenes/City';
+import { Cherry, CherryPreview } from './scenes/Cherry';
+import { Waterfall, WaterfallPreview } from './scenes/Waterfall';
 import { PhotoScene } from './scenes/PhotoScene';
 
 type DrawnScene = Exclude<Settings['scene'], 'photo'>;
@@ -28,6 +32,10 @@ export const SCENES: { id: DrawnScene; label: string; Full: ComponentType; Previ
   { id: 'forest', label: 'Forest dusk', Full: Forest, Preview: ForestPreview },
   { id: 'rain', label: 'Rain on window', Full: Rain, Preview: RainPreview },
   { id: 'sunset', label: 'Dusk lake', Full: Sunset, Preview: SunsetPreview },
+  { id: 'lanterns', label: 'Floating lanterns', Full: Lanterns, Preview: LanternsPreview },
+  { id: 'city', label: 'Rainy city', Full: City, Preview: CityPreview },
+  { id: 'cherry', label: 'Blossom night', Full: Cherry, Preview: CherryPreview },
+  { id: 'waterfall', label: 'Waterfall mist', Full: Waterfall, Preview: WaterfallPreview },
 ];
 
 /** The chosen background scene, filling its (fixed, full-viewport) parent. */

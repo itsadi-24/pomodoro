@@ -80,9 +80,169 @@ function starsPainter(): CanvasPainter {
   };
 }
 
-const PAINTERS = { motes: motesPainter, stars: starsPainter } as const;
+/** Soft diagonal rain streaks with light depth variation. */
+function rainPainter(): CanvasPainter {
+  interface Drop { x: number; y: number; len: number; v: number; a: number; w: number }
+  let drops: Drop[] = [];
+  const make = (w: number, h: number, anywhere: boolean): Drop => {
+    const depth = Math.random();
+    return {
+      x: Math.random() * (w + 160) - 80,
+      y: anywhere ? Math.random() * h : -40 - Math.random() * 80,
+      len: 14 + depth * 22,
+      v: 520 + depth * 420,
+      a: 0.1 + depth * 0.22,
+      w: 0.6 + depth * 0.8,
+    };
+  };
+  return {
+    resize(w, h) {
+      drops = Array.from({ length: 90 }, () => make(w, h, true));
+    },
+    draw(ctx, w, h, dt) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      for (const d of drops) {
+        d.x -= d.v * 0.14 * dt;
+        d.y += d.v * dt;
+        if (d.y > h + 40) Object.assign(d, make(w, h, false));
+        ctx.strokeStyle = `rgba(210, 228, 255, ${d.a})`;
+        ctx.lineWidth = d.w;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - d.len * 0.14, d.y + d.len);
+        ctx.stroke();
+      }
+    },
+  };
+}
 
-/** Full-viewport particle layer over the scene: Off / Motes / Stars. */
+/** Gentle drifting snow flurries swaying softly downward. */
+function snowPainter(): CanvasPainter {
+  interface Flake { x: number; y: number; r: number; v: number; sway: number; phase: number; a: number }
+  let flakes: Flake[] = [];
+  let t = 0;
+  const make = (w: number, h: number, anywhere: boolean): Flake => ({
+    x: Math.random() * w,
+    y: anywhere ? Math.random() * h : -12,
+    r: 0.9 + Math.random() * 2.4,
+    v: 18 + Math.random() * 34,
+    sway: 10 + Math.random() * 24,
+    phase: Math.random() * Math.PI * 2,
+    a: 0.28 + Math.random() * 0.55,
+  });
+  return {
+    resize(w, h) {
+      flakes = Array.from({ length: 72 }, () => make(w, h, true));
+    },
+    draw(ctx, w, h, dt) {
+      t += dt;
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.y += f.v * dt;
+        if (f.y > h + 14) Object.assign(f, make(w, h, false));
+        const x = f.x + Math.sin(t * 0.55 + f.phase) * f.sway;
+        ctx.fillStyle = `rgba(240, 246, 255, ${f.a})`;
+        ctx.beginPath();
+        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+  };
+}
+
+/** Soft rose-pink blossom petals drifting downward with a gentle tumble. */
+function petalsPainter(): CanvasPainter {
+  interface Petal { x: number; y: number; rx: number; ry: number; vx: number; vy: number; rot: number; vr: number; phase: number; a: number }
+  let petals: Petal[] = [];
+  let t = 0;
+  const make = (w: number, h: number, anywhere: boolean): Petal => ({
+    x: Math.random() * w,
+    y: anywhere ? Math.random() * h : -18,
+    rx: 2.8 + Math.random() * 3.8,
+    ry: 1.6 + Math.random() * 2.1,
+    vx: 10 + Math.random() * 22,
+    vy: 16 + Math.random() * 24,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 1.6,
+    phase: Math.random() * Math.PI * 2,
+    a: 0.3 + Math.random() * 0.45,
+  });
+  return {
+    resize(w, h) {
+      petals = Array.from({ length: 38 }, () => make(w, h, true));
+    },
+    draw(ctx, w, h, dt) {
+      t += dt;
+      ctx.clearRect(0, 0, w, h);
+      for (const p of petals) {
+        p.x += (p.vx + Math.sin(t * 0.75 + p.phase) * 18) * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        if (p.y > h + 20 || p.x > w + 30) Object.assign(p, make(w, h, false));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = `rgba(248, 198, 214, ${p.a})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+  };
+}
+
+/** Warm amber embers rising softly from the bottom edge. */
+function embersPainter(): CanvasPainter {
+  interface Ember { x: number; y: number; r: number; v: number; sway: number; phase: number; a: number }
+  let embers: Ember[] = [];
+  let t = 0;
+  const make = (w: number, h: number, anywhere: boolean): Ember => ({
+    x: Math.random() * w,
+    y: anywhere ? Math.random() * h : h + 10,
+    r: 0.8 + Math.random() * 1.8,
+    v: 22 + Math.random() * 44,
+    sway: 10 + Math.random() * 26,
+    phase: Math.random() * Math.PI * 2,
+    a: 0.35 + Math.random() * 0.55,
+  });
+  return {
+    resize(w, h) {
+      embers = Array.from({ length: 46 }, () => make(w, h, true));
+    },
+    draw(ctx, w, h, dt) {
+      t += dt;
+      ctx.clearRect(0, 0, w, h);
+      for (const e of embers) {
+        e.y -= e.v * dt;
+        if (e.y < -12) Object.assign(e, make(w, h, false));
+        const x = e.x + Math.sin(t * 1.1 + e.phase) * e.sway;
+        const fade = Math.min(1, Math.max(0, e.y / (h * 0.45)));
+        const flicker = 0.7 + 0.3 * Math.sin(t * 6 + e.phase * 4);
+        const g = ctx.createRadialGradient(x, e.y, 0, x, e.y, e.r * 4.5);
+        g.addColorStop(0, `rgba(255, 210, 130, ${e.a * fade * flicker})`);
+        g.addColorStop(0.35, `rgba(255, 130, 56, ${e.a * fade * flicker * 0.45})`);
+        g.addColorStop(1, 'rgba(255, 100, 30, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, e.y, e.r * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+  };
+}
+
+const PAINTERS = {
+  motes: motesPainter,
+  stars: starsPainter,
+  rain: rainPainter,
+  snow: snowPainter,
+  petals: petalsPainter,
+  embers: embersPainter,
+} as const;
+
+/** Full-viewport particle layer over the scene: Off / Motes / Stars / Rain / Snow / Petals / Embers. */
 export function Ambient() {
   const ambient = useSettings((s) => s.ambient);
   const ref = useRef<HTMLCanvasElement>(null);

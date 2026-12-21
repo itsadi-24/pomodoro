@@ -14,7 +14,7 @@ beforeEach(async () => {
 });
 
 describe('LooksPanel', () => {
-  it('shows the ten scenes in order as a grid of cards', () => {
+  it('shows all fourteen scenes in order as a grid of cards', () => {
     render(<LooksPanel />);
     const cards = within(screen.getByRole('group', { name: 'Scenes' })).getAllByRole('button');
     expect(cards.map((c) => c.textContent)).toEqual([
@@ -28,6 +28,10 @@ describe('LooksPanel', () => {
       'Forest dusk',
       'Rain on window',
       'Dusk lake',
+      'Floating lanterns',
+      'Rainy city',
+      'Blossom night',
+      'Waterfall mist',
     ]);
     // Night sky is the default and the only one marked as chosen.
     expect(cards.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.textContent)).toEqual(['Night sky']);
@@ -52,6 +56,12 @@ describe('LooksPanel', () => {
     render(<LooksPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Teal' }));
     expect(useSettings.getState().accent).toBe('teal');
+  });
+
+  it('selecting a new ambient effect updates settings', () => {
+    render(<LooksPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'embers' }));
+    expect(useSettings.getState().ambient).toBe('embers');
   });
 
   it('choosing Numbers only changes just the timer style', () => {
