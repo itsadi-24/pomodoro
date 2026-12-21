@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+:root {
+  /* Night glass tokens. --accent is overridden on <html> from settings.accent. */
+  --accent: #a78bfa;
+  --ink-0: #070816;
+  --ink-1: #0c0e1c;
+  --text: #eef0ff;
+  --muted: #a9acd0;
+  --faint: #7c7fa6;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --glass: rgba(14, 15, 34, 0.55);
+  --background: var(--ink-0);
+  --foreground: var(--text);
+  --drawer-w: 380px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-ink-0: var(--ink-0);
+  --color-ink-1: var(--ink-1);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-hairline: var(--hairline);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-instrument-serif);
+  --animate-rise: rise 240ms var(--ease-out);
+  --animate-fade: fade 200ms ease-out;
+  --breakpoint-dock: 68.75rem; /* 1100px; in rem so it sorts after sm/md/lg */
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * One glass surface for the drawer, bottom bar, mode tabs, toasts, sheets and menus: translucent
+ * ink fill, hairline border, blur, and a faint highlight along the top edge.
+ */
+@layer components {
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    backdrop-filter: blur(14px) saturate(120%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 18px 48px -20px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Focus-mode chrome: fades out but stays in the tab order; focusing it wakes everything. */
+.chrome {
+  transition: opacity 600ms ease;
+}
+.chrome[data-faded="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Keyboard focus ring in the accent colour. */
+.ring-focus:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: our own fades and rises stop; the drawer slide and ring use motion-reduce:transition-none. */
+@media (prefers-reduced-motion: reduce) {
+  .chrome {
+    transition: none !important;
+  }
+  .animate-rise,
+  .animate-fade {
+    animation: none !important;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+
+/*
+ * Scene animations. Each class sits on an HTML layer (scenes/Layer.tsx), never on an element inside
+ * an SVG: the layer's SVG, blur filters included, is rasterised once, and only the layer's
+ * opacity/transform changes per frame, which the compositor handles without repainting.
+ */
+.scene-twinkle,
+.scene-shimmer,
+.scene-mist,
+.scene-wave,
+.scene-shoot {
+  will-change: opacity, transform;
+}
+.scene-twinkle {
+  animation: scene-twinkle 4.5s ease-in-out infinite;
+}
+.scene-shimmer {
+  animation: scene-shimmer 3.5s ease-in-out infinite;
+}
+.scene-mist {
+  animation: scene-mist 38s ease-in-out infinite alternate;
+}
+.scene-wave {
+  animation: scene-wave 26s ease-in-out infinite alternate;
+}
+/* Desert's shooting star: hidden for ~24 s, then one slow 1 s streak. */
+.scene-shoot {
+  opacity: 0;
+  animation: scene-shoot 25s linear -14s infinite;
+}
+.scene-aurora-a,
+.scene-aurora-b {
+  transform-origin: 50% 55%;
+  will-change: transform, opacity;
+}
+.scene-aurora-a {
+  animation: scene-aurora 26s ease-in-out infinite alternate;
+}
+.scene-aurora-b {
+  animation: scene-aurora 34s ease-in-out -12s infinite alternate-reverse;
+}
+
+@keyframes scene-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes scene-shimmer {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes scene-mist {
+  to {
+    transform: translateX(160px);
+  }
+}
+@keyframes scene-wave {
+  from {
+    transform: translateX(-40px);
+  }
+  to {
+    transform: translateX(40px);
+  }
+}
+@keyframes scene-shoot {
+  0%,
+  90.5% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  91.3% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.8;
+  }
+  94.5%,
+  100% {
+    opacity: 0;
+    transform: translate(200px, 65px);
+  }
+}
+@keyframes scene-aurora {
+  0% {
+    transform: translateX(-70px) scaleY(0.92);
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(90px) scaleY(1.08);
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene * {
+    animation: none !important;
+  }
+}
