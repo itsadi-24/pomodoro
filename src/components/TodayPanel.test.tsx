@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { db } from '@/lib/db';
 import { useTasks } from '@/stores/tasks';
+import { useTimer } from '@/stores/timer';
 import { useUi } from '@/stores/ui';
 import { useToasts } from '@/stores/toasts';
 import { TodayPanel } from './TodayPanel';
@@ -10,6 +11,7 @@ beforeEach(async () => {
   await db.tasks.clear();
   await db.sessions.clear();
   useTasks.setState({ tasks: [], loaded: false });
+  useTimer.getState().setTask(null);
   await useTasks.getState().load();
   vi.restoreAllMocks();
 });
@@ -199,5 +201,19 @@ describe('TodayPanel', () => {
     await waitFor(() => expect(useToasts.getState().current?.text).toBe("Couldn't save — try again."));
     expect(input.value).toBe('Keep me');
     expect(useTasks.getState().tasks).toHaveLength(0);
+  });
+
+  it('clicking an open task sets it as Working on, and clicking again clears it', async () => {
+    render(<TodayPanel />);
+    await addTask('Study math');
+    const id = useTasks.getState().tasks[0].id;
+    const btn = screen.getByRole('button', { name: 'Study math' });
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(btn);
+    expect(useTimer.getState().currentTaskId).toBe(id);
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(btn);
+    expect(useTimer.getState().currentTaskId).toBeNull();
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
   });
 });

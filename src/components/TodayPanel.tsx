@@ -3,6 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Check, ChevronDown, Minus, MoreHorizontal, Plus } from 'lucide-react';
 import { useTasks } from '@/stores/tasks';
+import { useTimer } from '@/stores/timer';
 import { useUi } from '@/stores/ui';
 import { useToasts } from '@/stores/toasts';
 import { useSessions } from '@/hooks/useSessions';
@@ -193,6 +194,9 @@ function TaskRow({
   onMove: (dir: -1 | 1) => void;
 }) {
   const { toggleDone, rename, remove } = useTasks.getState();
+  const currentTaskId = useTimer((s) => s.currentTaskId);
+  const setTask = useTimer((s) => s.setTask);
+  const active = !task.done && currentTaskId === task.id;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const input = useRef<HTMLInputElement>(null);
@@ -218,7 +222,13 @@ function TaskRow({
   const progress = task.estimate === null ? `${count}` : `${count}/${task.estimate}`;
 
   return (
-    <li className="group flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 hover:bg-white/[0.04]">
+    <li
+      className={`group flex items-center gap-2.5 rounded-xl border px-1.5 py-1.5 transition-colors ${
+        active
+          ? 'border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-[color-mix(in_oklab,var(--accent)_10%,transparent)]'
+          : 'border-transparent hover:bg-white/[0.04]'
+      }`}
+    >
       <button
         role="checkbox"
         aria-checked={task.done}
@@ -250,14 +260,26 @@ function TaskRow({
           }}
           className="min-w-0 flex-1 rounded-md bg-white/[0.06] px-2 py-1 text-sm text-text outline-none ring-1 ring-[var(--accent)]"
         />
-      ) : (
+      ) : task.done ? (
         <span
           onDoubleClick={startEdit}
-          className={`min-w-0 flex-1 select-none truncate text-sm ${task.done ? 'text-faint line-through' : 'text-text'}`}
+          className="min-w-0 flex-1 select-none truncate text-sm text-faint line-through"
           title={task.title}
         >
           {task.title}
         </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setTask(active ? null : task.id)}
+          onDoubleClick={startEdit}
+          aria-pressed={active}
+          title={active ? `${task.title} — working on (click to clear)` : `${task.title} — click to work on this`}
+          className={`ring-focus flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-sm ${active ? 'font-medium text-text' : 'text-text'}`}
+        >
+          {active && <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden />}
+          <span className="min-w-0 truncate">{task.title}</span>
+        </button>
       )}
       {!editing && (
         <span className="shrink-0 text-xs tabular-nums text-faint" title="Completed focus sessions">
