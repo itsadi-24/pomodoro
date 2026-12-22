@@ -25,6 +25,8 @@ interface TasksState {
   setPriority: (id: string, priority: TaskPriority) => Promise<void>;
   setDueDate: (id: string, dueDate: string | null) => Promise<void>;
   setLabels: (id: string, labels: string[]) => Promise<void>;
+  renameLabel: (oldLabel: string, newLabel: string) => Promise<void>;
+  deleteLabel: (label: string) => Promise<void>;
   toggleDone: (id: string, now?: number) => Promise<void>;
   move: (id: string, dir: -1 | 1) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -144,6 +146,41 @@ export const useTasks = create<TasksState>()((set, get) => {
     setDueDate: (id, dueDate) => patch(id, { dueDate: dueDate || null }),
 
     setLabels: (id, labels) => patch(id, { labels: cleanLabels(labels) }),
+
+    renameLabel: async (oldLabel, newLabel) => {
+      const target = oldLabel.trim().toLowerCase();
+      const nextName = newLabel.trim().slice(0, 24);
+      if (!target || !nextName) return;
+      const affected = get().tasks.filter((t) => (t.labels ?? []).some((l) => l.toLowerCase() === target));
+      if (affected.length === 0) return;
+      const updates = affected.map((t) => ({
+        task: t,
+        labels: cleanLabels((t.labels ?? []).map((l) => (l.toLowerCase() === target ? nextName : l))),
+      }));
+      await db.transaction('rw', db.tasks, async () => {
+        for (const u of updates) await db.tasks.update(u.task.id, { labels: u.labels });
+      });
+      const updatedMap = new Map(updates.map((u) => [u.task.id, { ...u.task, labels: u.labels }]));
+      set({ tasks: get().tasks.map((t) => updatedMap.get(t.id) ?? t) });
+      for (const u of updatedMap.values()) onUpsert?.(u);
+    },
+
+    deleteLabel: async (label) => {
+      const target = label.trim().toLowerCase();
+      if (!target) return;
+      const affected = get().tasks.filter((t) => (t.labels ?? []).some((l) => l.toLowerCase() === target));
+      if (affected.length === 0) return;
+      const updates = affected.map((t) => ({
+        task: t,
+        labels: (t.labels ?? []).filter((l) => l.toLowerCase() !== target),
+      }));
+      await db.transaction('rw', db.tasks, async () => {
+        for (const u of updates) await db.tasks.update(u.task.id, { labels: u.labels });
+      });
+      const updatedMap = new Map(updates.map((u) => [u.task.id, { ...u.task, labels: u.labels }]));
+      set({ tasks: get().tasks.map((t) => updatedMap.get(t.id) ?? t) });
+      for (const u of updatedMap.values()) onUpsert?.(u);
+    },
 
     toggleDone: async (id, now = Date.now()) => {
       const task = get().tasks.find((t) => t.id === id);

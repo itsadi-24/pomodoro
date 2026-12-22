@@ -126,4 +126,23 @@ describe('TasksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('Future task')).toBeTruthy();
   });
+
+  it('renames and deletes a label globally across all tasks', async () => {
+    await useTasks.getState().add('One', null, { labels: ['study', 'math'] });
+    await useTasks.getState().add('Two', null, { labels: ['study'] });
+    render(<TasksPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage labels' }));
+    fireEvent.click(screen.getByRole('button', { name: '#study' }));
+    const input = screen.getByLabelText('Rename label study');
+    fireEvent.change(input, { target: { value: 'exam' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(useTasks.getState().tasks[0].labels).toEqual(['exam', 'math']));
+    expect(useTasks.getState().tasks[1].labels).toEqual(['exam']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete label exam' }));
+    await waitFor(() => expect(useTasks.getState().tasks[0].labels).toEqual(['math']));
+    expect(useTasks.getState().tasks[1].labels).toEqual([]);
+  });
 });

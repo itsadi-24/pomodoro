@@ -17,6 +17,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { taskPriority, taskStatus, useTasks } from '@/stores/tasks';
+import { useAuth } from '@/hooks/useCloudSync';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Select } from '@/components/ui/Select';
 import { getDeadlineSummary } from '@/lib/reminders';
@@ -67,7 +69,9 @@ type DateFilterMode = (typeof DATE_FILTER_OPTIONS)[number]['value'];
 /** Full Tasks view with status groups, priority, due date, labels, search, and filters — all synced to DB. */
 export const TasksPanel = memo(function TasksPanel() {
   const tasks = useTasks((s) => s.tasks);
-  const { add, rename, setStatus, setPriority, setDueDate, setLabels, remove } = useTasks.getState();
+  const { add, rename, setStatus, setPriority, setDueDate, setLabels, renameLabel, deleteLabel, remove } = useTasks.getState();
+  const user = useAuth((s) => s.user);
+  const syncing = useAuth((s) => s.syncing);
   const currentTaskId = useTimer((s) => s.currentTaskId);
   const setTask = useTimer((s) => s.setTask);
   const sessions = useSessions();
@@ -96,6 +100,9 @@ export const TasksPanel = memo(function TasksPanel() {
   // Inline row editor state
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rowLabelDraft, setRowLabelDraft] = useState('');
+  const [showManageLabels, setShowManageLabels] = useState(false);
+  const [editingLabel, setEditingLabel] = useState<string | null>(null);
+  const [labelRenameDraft, setLabelRenameDraft] = useState('');
   const [closedGroups, setClosedGroups] = useState<Partial<Record<TaskStatus, boolean>>>({ done: false, canceled: true });
 
   const allLabels = useMemo(() => {
@@ -316,21 +323,91 @@ export const TasksPanel = memo(function TasksPanel() {
               />
             </div>
           )}
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setFilterStatus('all');
-                setFilterPriority('all');
-                setFilterLabel(null);
-                setFilterDateMode('all');
-                setDateFrom('');
-                setDateTo('');
-              }}
-              className="self-end text-[11px] text-faint underline underline-offset-2 hover:text-text"
-            >
-              Clear filters
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+            {allLabels.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManageLabels((v) => !v);
+                  setEditingLabel(null);
+                }}
+                className="text-faint transition hover:text-text"
+              >
+                {showManageLabels ? 'Hide labels' : 'Manage labels'}
+              </button>
+            ) : (
+              <span />
+            )}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterStatus('all');
+                  setFilterPriority('all');
+                  setFilterLabel(null);
+                  setFilterDateMode('all');
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="text-faint underline underline-offset-2 hover:text-text"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          {showManageLabels && allLabels.length > 0 && (
+            <ul className="flex flex-col gap-1 border-t border-hairline pt-2 text-[11px]">
+              {allLabels.map((l) => (
+                <li key={l} className="flex items-center gap-1.5">
+                  {editingLabel === l ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={labelRenameDraft}
+                      maxLength={24}
+                      aria-label={`Rename label ${l}`}
+                      onChange={(e) => setLabelRenameDraft(e.target.value)}
+                      onBlur={() => {
+                        const clean = labelRenameDraft.trim();
+                        if (clean && clean !== l) {
+                          void renameLabel(l, clean);
+                          if (filterLabel === l) setFilterLabel(clean);
+                        }
+                        setEditingLabel(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                        if (e.key === 'Escape') setEditingLabel(null);
+                      }}
+                      className="min-w-0 flex-1 rounded border border-[color-mix(in_oklab,var(--accent)_50%,transparent)] bg-white/[0.06] px-1.5 py-0.5 text-text outline-none"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingLabel(l);
+                        setLabelRenameDraft(l);
+                      }}
+                      title="Click to rename across all tasks"
+                      className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-muted hover:bg-white/[0.06] hover:text-text"
+                    >
+                      #{l}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void deleteLabel(l);
+                      if (filterLabel === l) setFilterLabel(null);
+                    }}
+                    aria-label={`Delete label ${l}`}
+                    className="ring-focus rounded px-1 py-0.5 text-faint hover:bg-rose-500/15 hover:text-rose-200"
+                  >
+                    <Trash2 className="size-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -635,6 +712,17 @@ export const TasksPanel = memo(function TasksPanel() {
           })}
         </div>
       )}
+
+      {/* Subtle sync status footer */}
+      <p className="pt-1 text-center text-[11px] text-faint">
+        {user
+          ? syncing
+            ? 'Syncing to cloud…'
+            : `Synced as ${user.email}`
+          : isSupabaseConfigured()
+            ? 'Local only · sign in under Settings → Account to sync'
+            : 'Saved locally in this browser'}
+      </p>
     </div>
   );
 });
