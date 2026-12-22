@@ -86,7 +86,7 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
   const pickedStats = picked ? byDay.get(picked) : undefined;
   const multi = tab !== 'today';
   const cell = 'rounded-xl border border-hairline bg-white/[0.04] px-3 py-2';
-  const heading = 'mb-2 font-serif text-lg italic text-text';
+  const heading = 'mb-2 font-serif text-lg font-medium text-text';
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
   return (

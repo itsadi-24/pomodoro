@@ -66,7 +66,7 @@ export function ShortcutSheet({ fullscreen, onFullscreen }: Props) {
         className="relative w-full max-w-[400px] animate-rise bg-[rgba(12,13,30,0.85)] p-6 outline-none"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 id="shortcut-sheet-title" className="font-serif text-[28px] italic leading-none text-text">
+          <h2 id="shortcut-sheet-title" className="font-serif text-[26px] font-medium leading-none text-text">
             Shortcuts
           </h2>
           <button

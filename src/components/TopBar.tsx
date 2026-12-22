@@ -54,8 +54,8 @@ export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, 
   const pct = goalMin > 0 ? Math.min(100, Math.round((todayMin / goalMin) * 100)) : 0;
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   return (
-    <header data-faded={faded} className="chrome flex items-center justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
-      <h1 className="select-none font-serif text-[28px] italic leading-none tracking-[-0.01em] text-text sm:text-[30px]">Pomodoro</h1>
+    <header data-faded={faded} className="chrome flex shrink-0 items-center justify-between gap-4 px-5 pt-3 sm:px-8 sm:pt-[clamp(0.75rem,2.2dvh,1.5rem)]">
+      <h1 className="select-none font-serif text-[26px] font-medium leading-none tracking-[-0.01em] text-text sm:text-[28px]">Pomodoro</h1>
       <div className="flex items-center gap-1 text-[13px] text-muted sm:gap-2">
         <span className="hidden tabular-nums sm:inline" title="Focus time today">
           <span className="text-text">{fmtDuration(todayMin)}</span> today

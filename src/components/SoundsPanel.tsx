@@ -82,7 +82,7 @@ export const SoundsPanel = memo(function SoundsPanel() {
   return (
     <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="sounds-heading" className="font-serif text-2xl italic leading-none text-text">
+        <h2 id="sounds-heading" className="font-serif text-2xl font-medium leading-none text-text">
           Background sounds
         </h2>
         <button

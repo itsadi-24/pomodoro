@@ -11,7 +11,7 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h3 className="font-serif text-lg italic leading-none text-text">{title}</h3>
+        <h3 className="font-serif text-lg font-medium leading-none text-text">{title}</h3>
         {aside}
       </div>
       {children}

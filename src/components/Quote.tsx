@@ -10,10 +10,10 @@ interface Props {
 export function Quote({ now }: Props) {
   const quote = getQuote(now);
   return (
-    <figure className="flex max-w-md flex-col items-center gap-1 px-4 text-center">
+    <figure className="flex max-w-xl flex-col items-center gap-1 px-4 text-center">
       <blockquote
         suppressHydrationWarning
-        className="font-serif text-[17px] italic leading-snug tracking-[0.01em] text-muted/90 [text-shadow:0_1px_18px_rgba(7,8,22,0.75)] sm:text-[19px]"
+        className="font-serif text-[16px] font-normal leading-snug tracking-[0.01em] text-text/85 [text-shadow:0_1px_18px_rgba(7,8,22,0.75)] sm:text-[18px]"
       >
         &ldquo;{quote.text}&rdquo;
       </blockquote>

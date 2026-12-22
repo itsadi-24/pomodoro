@@ -200,7 +200,7 @@ export const Drawer = memo(function Drawer(slots: Slots) {
           aria-labelledby={`drawer-tab-${current.id}`}
           className="flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-5 [scrollbar-color:rgba(255,255,255,0.12)_transparent] [scrollbar-width:thin]"
         >
-          <h2 key={current.id} className="mb-5 animate-rise font-serif text-[28px] italic leading-none text-text">
+          <h2 key={current.id} className="mb-5 animate-rise font-serif text-[26px] font-medium leading-none text-text">
             {current.title}
           </h2>
           <div key={`${current.id}-body`} className="animate-rise">

@@ -27,7 +27,7 @@ export function TimerDisplay({ remaining, planned, variant, label }: Props) {
     <div className="flex flex-col items-center">
       <span
         className={`font-light tabular-nums leading-none tracking-[-0.035em] text-text [text-shadow:0_2px_32px_rgba(7,8,22,0.55)] ${
-          ring ? 'text-[length:28cqi]' : 'text-[6rem] sm:text-[9rem]'
+          ring ? 'text-[length:28cqi]' : 'text-[clamp(4rem,13dvh,9rem)]'
         }`}
         role="timer"
         aria-live="off"
@@ -53,7 +53,7 @@ export function TimerDisplay({ remaining, planned, variant, label }: Props) {
   };
 
   return (
-    <div className="@container relative grid aspect-square w-[min(500px,86vw,54dvh)] min-w-[240px] place-items-center">
+    <div className="@container relative grid aspect-square w-[min(460px,82vw,44dvh)] min-w-[210px] shrink-0 place-items-center">
       <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90 overflow-visible" aria-hidden>
         <circle cx="100" cy="100" r={R} fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.1)" strokeWidth="0.6" />
         {/* Glow: wider, faint copies of the arc behind it. No filter, so a dash change is a cheap repaint. */}

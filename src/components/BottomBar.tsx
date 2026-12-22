@@ -26,7 +26,7 @@ export function BottomBar({ status, onToggle, onReset, onSkip, onMusic, nowPlayi
   const running = status === 'running';
   const label = running ? 'Pause' : status === 'paused' ? 'Resume' : 'Start';
   return (
-    <div data-faded={faded} className="chrome flex justify-center px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-8">
+    <div data-faded={faded} className="chrome flex shrink-0 justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-[clamp(0.75rem,2.8dvh,2rem)]">
       <Glass className="flex items-center gap-1 rounded-full p-1.5">
         <button
           onClick={blurAfterPointer(onMusic)}

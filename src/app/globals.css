@@ -29,7 +29,7 @@
   --color-hairline: var(--hairline);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-instrument-serif);
+  --font-serif: var(--font-lora);
   --animate-rise: rise 240ms var(--ease-out);
   --animate-fade: fade 200ms ease-out;
   --breakpoint-dock: 68.75rem; /* 1100px; in rem so it sorts after sm/md/lg */

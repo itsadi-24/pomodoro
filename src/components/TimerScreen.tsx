@@ -8,6 +8,7 @@ import { useSessions } from '@/hooks/useSessions';
 import { useFocusMode } from '@/hooks/useFocusMode';
 import { usePauseMusicOnBreak } from '@/hooks/usePauseMusicOnBreak';
 import { useSoundEngine, useSounds } from '@/hooks/useSoundEngine';
+import { useAuth, useCloudSync } from '@/hooks/useCloudSync';
 import { useTimer } from '@/stores/timer';
 import { useSettings } from '@/stores/settings';
 import { useTasks } from '@/stores/tasks';
@@ -39,6 +40,7 @@ import { MusicPanel } from '@/components/MusicPanel';
 import { SoundsPanel } from '@/components/SoundsPanel';
 import { LooksPanel } from '@/components/LooksPanel';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { AccountPanel } from '@/components/AccountPanel';
 import { DataPanel } from '@/components/DataPanel';
 import { AudioEngine } from '@/components/AudioEngine';
 import { useMiniTimer } from '@/components/MiniTimer';
@@ -117,6 +119,7 @@ export function TimerScreen() {
   const hidden = useChromeHidden();
   usePauseMusicOnBreak();
   useSoundEngine();
+  useCloudSync();
 
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', ACCENT_HEX[accent]);
@@ -135,6 +138,7 @@ export function TimerScreen() {
         playChime(s.chime, s.chimeVolume);
         if (s.notifications) notify(...DONE_TEXT[finished](next));
         void showSessionToast(finished, next);
+        if (useAuth.getState().user) void useAuth.getState().syncNow();
       },
     });
     return () => {
@@ -205,7 +209,11 @@ export function TimerScreen() {
         <>
           <SettingsPanel />
           <section className="mt-10 border-t border-hairline pt-6">
-            <h2 className="mb-5 font-serif text-2xl italic leading-none text-text">Data</h2>
+            <h2 className="mb-5 font-serif text-2xl font-medium leading-none text-text">Account</h2>
+            <AccountPanel />
+          </section>
+          <section className="mt-10 border-t border-hairline pt-6">
+            <h2 className="mb-5 font-serif text-2xl font-medium leading-none text-text">Data</h2>
             <DataPanel />
           </section>
         </>
@@ -217,7 +225,7 @@ export function TimerScreen() {
   return (
     <>
       <div
-        className={`relative flex min-h-dvh flex-1 flex-col transition-[padding] duration-[240ms] ease-out motion-reduce:transition-none ${
+        className={`relative flex min-h-dvh flex-1 flex-col transition-[padding] duration-[240ms] ease-out motion-reduce:transition-none sm:h-dvh sm:overflow-hidden ${
           drawerOpen ? 'dock:pr-[calc(var(--drawer-w)+1rem)]' : ''
         } ${hidden ? 'cursor-none' : ''}`}
       >
@@ -233,10 +241,13 @@ export function TimerScreen() {
           faded={hidden}
         />
 
-        <main className="flex flex-1 flex-col">
-          <section className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-4 sm:gap-6">
-            <div data-faded={hidden} className="chrome flex flex-col items-center gap-4">
-              <Quote now={now} />
+        <div data-faded={hidden} className="chrome flex shrink-0 justify-center pt-1 sm:-mt-1">
+          <Quote now={now} />
+        </div>
+
+        <main className="flex min-h-0 flex-1 flex-col">
+          <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-2 sm:gap-[clamp(0.75rem,2dvh,1.5rem)]">
+            <div data-faded={hidden} className="chrome">
               <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={selectMode} />
             </div>
             <TimerDisplay remaining={remaining} planned={timer.plannedSec} variant={timerStyle} label={MODE_LABEL[timer.mode]} />
