@@ -9,6 +9,7 @@ import { useFocusMode } from '@/hooks/useFocusMode';
 import { usePauseMusicOnBreak } from '@/hooks/usePauseMusicOnBreak';
 import { useSoundEngine, useSounds } from '@/hooks/useSoundEngine';
 import { useAuth, useCloudSync } from '@/hooks/useCloudSync';
+import { useTaskReminders } from '@/hooks/useTaskReminders';
 import { useTimer } from '@/stores/timer';
 import { useSettings } from '@/stores/settings';
 import { useTasks } from '@/stores/tasks';
@@ -18,7 +19,6 @@ import { useToasts, sessionToast } from '@/stores/toasts';
 import { remainingSec } from '@/lib/timer';
 import { dayKey } from '@/lib/days';
 import { statsByDay } from '@/lib/stats';
-import { currentStreak } from '@/lib/streak';
 import { taskSessionCounts } from '@/lib/insights';
 import { db } from '@/lib/db';
 import { playChime, unlockAudio } from '@/lib/chime';
@@ -123,6 +123,7 @@ export function TimerScreen() {
   usePauseMusicOnBreak();
   useSoundEngine();
   useCloudSync();
+  useTaskReminders();
 
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', ACCENT_HEX[accent]);
@@ -210,7 +211,6 @@ export function TimerScreen() {
   const byDay = useMemo(() => statsByDay(sessions), [sessions]);
   const todayKey = dayKey(now);
   const todayMin = Math.floor((byDay.get(todayKey)?.focusSec ?? 0) / 60);
-  const streak = currentStreak(byDay, todayKey);
   // Built once a day, not per tick: the panels are memoised and get the same elements while the clock runs.
   const slots = useMemo(
     () => ({
@@ -253,7 +253,6 @@ export function TimerScreen() {
         <TopBar
           todayMin={todayMin}
           goalMin={dailyGoalMin}
-          streak={streak}
           drawerOpen={drawerOpen}
           onToggleDrawer={toggleDrawer}
           fullscreen={fullscreen}

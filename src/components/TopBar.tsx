@@ -1,13 +1,12 @@
 'use client';
 
-import { Flame, Maximize, Minimize, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Maximize, Minimize, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { DRAWER_ID, DRAWER_TOGGLE_ID } from '@/components/Drawer';
 import { Tooltip } from '@/components/ui/Tooltip';
 
 interface Props {
   todayMin: number;
   goalMin: number;
-  streak: number;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
   fullscreen: boolean;
@@ -50,10 +49,9 @@ function GoalRing({ pct }: { pct: number }) {
   );
 }
 
-/** Wordmark left; today's focus time, goal ring, streak, shortcuts and the drawer toggle right. */
-export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, fullscreen, onToggleFullscreen, onShortcuts, faded }: Props) {
+/** Wordmark left; today's focus time, goal ring, shortcuts, fullscreen and the drawer toggle right. */
+export function TopBar({ todayMin, goalMin, drawerOpen, onToggleDrawer, fullscreen, onToggleFullscreen, onShortcuts, faded }: Props) {
   const pct = goalMin > 0 ? Math.min(100, Math.round((todayMin / goalMin) * 100)) : 0;
-  const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   return (
     <header data-faded={faded} className="chrome flex shrink-0 items-center justify-between gap-4 px-5 pt-3 sm:px-8 sm:pt-[clamp(0.75rem,2.2dvh,1.5rem)]">
       <h1 className="select-none font-serif text-[26px] font-medium leading-none tracking-[-0.01em] text-text sm:text-[28px]">Pomodoro</h1>
@@ -69,10 +67,6 @@ export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, 
         >
           <GoalRing pct={pct} />
           {pct}%
-        </span>
-        <span className="flex items-center gap-1 px-1.5 tabular-nums sm:px-0" title={`Streak: ${days}`} role="img" aria-label={`Streak: ${days}`}>
-          <Flame className={`size-4 ${streak > 0 ? 'text-orange-300' : 'text-faint'}`} strokeWidth={1.75} aria-hidden />
-          <span className={streak > 0 ? 'text-text' : ''}>{streak}</span>
         </span>
         <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
         <Tooltip label="Shortcuts (?)" side="bottom">

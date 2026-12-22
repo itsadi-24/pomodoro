@@ -17,10 +17,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { taskPriority, taskStatus, useTasks } from '@/stores/tasks';
+import { DatePicker } from '@/components/ui/DatePicker';
+import { getDeadlineSummary } from '@/lib/reminders';
 import { useTimer } from '@/stores/timer';
 import { useSessions } from '@/hooks/useSessions';
 import { taskSessionCounts } from '@/lib/insights';
-import { dayKey } from '@/lib/days';
+import { addDays, dayKey } from '@/lib/days';
 import type { Task, TaskPriority, TaskStatus } from '@/lib/types';
 
 const STATUS_META: { id: TaskStatus; label: string; dot: string; Icon: typeof Circle }[] = [
@@ -65,7 +67,7 @@ export const TasksPanel = memo(function TasksPanel() {
   const setTask = useTimer((s) => s.setTask);
   const sessions = useSessions();
   const counts = useMemo(() => taskSessionCounts(sessions), [sessions]);
-  const today = dayKey(Date.now());
+  const [today] = useState(() => dayKey(Date.now()));
 
   // Search & filter state
   const [query, setQuery] = useState('');
@@ -73,6 +75,9 @@ export const TasksPanel = memo(function TasksPanel() {
   const [filterStatus, setFilterStatus] = useState<TaskStatus | 'all'>('all');
   const [filterPriority, setFilterPriority] = useState<TaskPriority | 'all'>('all');
   const [filterLabel, setFilterLabel] = useState<string | null>(null);
+  const [filterDateMode, setFilterDateMode] = useState<'all' | 'today' | 'week' | 'month' | 'overdue' | 'custom'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   // Composer state
   const [draft, setDraft] = useState('');
@@ -94,21 +99,57 @@ export const TasksPanel = memo(function TasksPanel() {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [tasks]);
 
+  const deadlines = useMemo(() => getDeadlineSummary(tasks, today), [tasks, today]);
+
+  const dateFilterActive = filterDateMode !== 'all' || Boolean(dateFrom) || Boolean(dateTo);
   const activeFilterCount =
-    (filterStatus !== 'all' ? 1 : 0) + (filterPriority !== 'all' ? 1 : 0) + (filterLabel ? 1 : 0);
+    (filterStatus !== 'all' ? 1 : 0) +
+    (filterPriority !== 'all' ? 1 : 0) +
+    (filterLabel ? 1 : 0) +
+    (dateFilterActive ? 1 : 0);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const weekStart = addDays(today, -6);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const rangeFrom =
+      filterDateMode === 'today'
+        ? today
+        : filterDateMode === 'week'
+          ? weekStart
+          : filterDateMode === 'month'
+            ? monthStart
+            : filterDateMode === 'custom'
+              ? dateFrom
+              : '';
+    const rangeTo =
+      filterDateMode === 'today' || filterDateMode === 'week' || filterDateMode === 'month'
+        ? today
+        : filterDateMode === 'custom'
+          ? dateTo
+          : '';
+
     return tasks.filter((t) => {
       const s = taskStatus(t);
       const p = taskPriority(t);
       if (filterStatus !== 'all' && s !== filterStatus) return false;
       if (filterPriority !== 'all' && p !== filterPriority) return false;
       if (filterLabel && !(t.labels ?? []).includes(filterLabel)) return false;
+      if (filterDateMode === 'overdue') {
+        if (s === 'done' || s === 'canceled' || !t.dueDate || t.dueDate >= today) return false;
+      } else if (rangeFrom || rangeTo) {
+        const dates = [
+          t.dueDate ?? null,
+          t.doneAt !== null ? dayKey(t.doneAt) : null,
+          dayKey(t.createdAt),
+        ].filter((d): d is string => Boolean(d));
+        const inRange = dates.some((d) => (!rangeFrom || d >= rangeFrom) && (!rangeTo || d <= rangeTo));
+        if (!inRange) return false;
+      }
       if (q && !t.title.toLowerCase().includes(q) && !(t.labels ?? []).some((l) => l.toLowerCase().includes(q))) return false;
       return true;
     });
-  }, [tasks, query, filterStatus, filterPriority, filterLabel]);
+  }, [tasks, query, filterStatus, filterPriority, filterLabel, filterDateMode, dateFrom, dateTo, today]);
 
   const grouped = useMemo(() => {
     const map: Record<TaskStatus, Task[]> = {
@@ -216,6 +257,60 @@ export const TasksPanel = memo(function TasksPanel() {
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-faint">Date</span>
+            {(
+              [
+                ['all', 'All'],
+                ['today', 'Today'],
+                ['week', '7 days'],
+                ['month', 'This month'],
+                ['overdue', 'Overdue'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setFilterDateMode(id);
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className={chipCls(filterDateMode === id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DatePicker
+              value={dateFrom}
+              max={dateTo && dateTo < today ? dateTo : today}
+              placeholder="From"
+              ariaLabel="Filter from date"
+              onChange={(val) => {
+                const clampedFrom = val && val > today ? today : val;
+                setDateFrom(clampedFrom);
+                if (clampedFrom && dateTo && clampedFrom > dateTo) setDateTo(clampedFrom);
+                setFilterDateMode(clampedFrom || dateTo ? 'custom' : 'all');
+              }}
+            />
+            <span className="text-faint">→</span>
+            <DatePicker
+              value={dateTo}
+              min={dateFrom || undefined}
+              max={today}
+              placeholder="To"
+              align="right"
+              ariaLabel="Filter to date"
+              onChange={(val) => {
+                const clampedTo = val && val > today ? today : val;
+                setDateTo(clampedTo);
+                if (clampedTo && dateFrom && clampedTo < dateFrom) setDateFrom(clampedTo);
+                setFilterDateMode(dateFrom || clampedTo ? 'custom' : 'all');
+              }}
+            />
+          </div>
           {allLabels.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-1 text-faint">Label</span>
@@ -236,6 +331,9 @@ export const TasksPanel = memo(function TasksPanel() {
                 setFilterStatus('all');
                 setFilterPriority('all');
                 setFilterLabel(null);
+                setFilterDateMode('all');
+                setDateFrom('');
+                setDateTo('');
               }}
               className="self-start text-[11px] text-faint underline underline-offset-2 hover:text-text"
             >
@@ -305,16 +403,7 @@ export const TasksPanel = memo(function TasksPanel() {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-faint">
-                <Calendar className="size-3.5" aria-hidden />
-                <input
-                  type="date"
-                  value={newDue}
-                  onChange={(e) => setNewDue(e.target.value)}
-                  aria-label="Due date"
-                  className="rounded-md border border-hairline bg-white/[0.04] px-2 py-0.5 text-[11px] text-text outline-none [color-scheme:dark]"
-                />
-              </label>
+              <DatePicker value={newDue} onChange={setNewDue} ariaLabel="Due date" placeholder="Due date" />
               <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-hairline bg-white/[0.04] px-2 py-0.5">
                 <Tag className="size-3 shrink-0 text-faint" aria-hidden />
                 <input
@@ -351,6 +440,21 @@ export const TasksPanel = memo(function TasksPanel() {
           </div>
         )}
       </div>
+
+      {/* Upcoming deadline banner */}
+      {(deadlines.overdue.length > 0 || deadlines.dueToday.length > 0 || deadlines.dueTomorrow.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-white/[0.03] px-3 py-2 text-[11px]">
+          {deadlines.overdue.length > 0 && (
+            <span className="text-rose-300">{deadlines.overdue.length} overdue</span>
+          )}
+          {deadlines.dueToday.length > 0 && (
+            <span className="text-amber-300">{deadlines.dueToday.length} due today</span>
+          )}
+          {deadlines.dueTomorrow.length > 0 && (
+            <span className="text-sky-300">{deadlines.dueTomorrow.length} due tomorrow</span>
+          )}
+        </div>
+      )}
 
       {/* Status-grouped task list */}
       {filtered.length === 0 ? (
@@ -478,12 +582,11 @@ export const TasksPanel = memo(function TasksPanel() {
                                 ))}
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <input
-                                  type="date"
+                                <DatePicker
                                   value={t.dueDate ?? ''}
-                                  onChange={(e) => void setDueDate(t.id, e.target.value || null)}
-                                  aria-label={`Due date for ${t.title}`}
-                                  className="rounded-md border border-hairline bg-white/[0.04] px-2 py-0.5 text-[11px] text-text outline-none [color-scheme:dark]"
+                                  onChange={(val) => void setDueDate(t.id, val || null)}
+                                  ariaLabel={`Due date for ${t.title}`}
+                                  placeholder="Due date"
                                 />
                                 <input
                                   type="text"

@@ -19,7 +19,8 @@ describe('TasksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Task options' }));
     fireEvent.click(screen.getByRole('button', { name: 'In Progress' }));
     fireEvent.click(screen.getByRole('button', { name: 'High' }));
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Due date' }));
+    fireEvent.click(screen.getByRole('button', { name: '2026-12-30' }));
     fireEvent.change(screen.getByLabelText('New task label'), { target: { value: 'study' } });
     fireEvent.change(screen.getByLabelText('New task title'), { target: { value: 'Finish essay' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
@@ -65,5 +66,57 @@ describe('TasksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit details for Read chapter' }));
     fireEvent.click(screen.getByRole('button', { name: 'Urgent' }));
     await waitFor(() => expect(useTasks.getState().tasks[0].priority).toBe('urgent'));
+  });
+
+  it('filters tasks by date range and overdue preset', async () => {
+    await db.tasks.bulkAdd([
+      {
+        id: 't1',
+        title: 'Old overdue task',
+        estimate: null,
+        done: false,
+        doneAt: null,
+        createdAt: new Date(2026, 11, 1, 9).getTime(),
+        order: 0,
+        status: 'todo',
+        dueDate: '2026-12-05',
+      },
+      {
+        id: 't2',
+        title: 'Future task',
+        estimate: null,
+        done: false,
+        doneAt: null,
+        createdAt: new Date(2026, 11, 20, 9).getTime(),
+        order: 1,
+        status: 'todo',
+        dueDate: '2026-12-28',
+      },
+    ]);
+    await useTasks.getState().load();
+    render(<TasksPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter from date' }));
+    fireEvent.click(screen.getByRole('button', { name: '2026-12-01' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter to date' }));
+    // Dates before From (2026-12-01) and after Today (2026-12-22) must be disabled.
+    expect((screen.getByRole('button', { name: '2026-11-30' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '2026-12-25' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '2026-12-10' }));
+    expect(screen.getByText('Old overdue task')).toBeTruthy();
+    expect(screen.queryByText('Future task')).toBeNull();
+
+    // Selecting From after To must disable dates past To (2026-12-10).
+    fireEvent.click(screen.getByRole('button', { name: 'Filter from date' }));
+    expect((screen.getByRole('button', { name: '2026-12-15' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }));
+    expect(screen.getByText('Old overdue task')).toBeTruthy();
+    expect(screen.queryByText('Future task')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Future task')).toBeTruthy();
   });
 });

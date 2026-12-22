@@ -62,7 +62,10 @@ function tone(
   osc.stop(at + dur + 0.05);
 }
 
-/** Plays the end-of-session sound, synthesized in code. */
+/** Target duration (seconds) for every notification chime. */
+export const CHIME_DURATION_SEC = 4;
+
+/** Plays the notification sound (~4 s), synthesized in code. */
 export function playChime(kind: Settings['chime'], volume: number): void {
   if (kind === 'off' || volume <= 0) return;
   const ac = getCtx();
@@ -73,18 +76,33 @@ export function playChime(kind: Settings['chime'], volume: number): void {
   const t = ac.currentTime + 0.02;
 
   if (kind === 'bell') {
-    // Two bell strikes: a fundamental plus inharmonic partials, long decay.
-    for (const start of [t, t + 0.9]) {
-      tone(ac, out, 659, start, 2.2, 'sine', 0.5);
-      tone(ac, out, 659 * 2.76, start, 1.2, 'sine', 0.15);
-      tone(ac, out, 659 * 5.4, start, 0.6, 'sine', 0.06);
+    // Three warm bell strikes decaying smoothly over 4 s.
+    for (const offset of [0, 1.3, 2.6]) {
+      const start = t + offset;
+      const tail = CHIME_DURATION_SEC - offset;
+      tone(ac, out, 659, start, tail, 'sine', 0.48);
+      tone(ac, out, 659 * 2.76, start, Math.min(1.2, tail * 0.7), 'sine', 0.14);
+      tone(ac, out, 659 * 5.4, start, Math.min(0.6, tail * 0.4), 'sine', 0.05);
     }
   } else if (kind === 'soft') {
-    // Gentle rising major third, slow attack.
-    tone(ac, out, 523, t, 1.4, 'sine', 0.35, 0.12);
-    tone(ac, out, 659, t + 0.45, 1.8, 'sine', 0.35, 0.12);
+    // Gentle rising & settling chord tones across 4 s.
+    const notes: [number, number, number][] = [
+      [523, 0, 1.8],
+      [659, 0.95, 1.8],
+      [784, 1.9, 1.8],
+      [659, 2.75, 1.25],
+    ];
+    for (const [freq, offset, dur] of notes) {
+      tone(ac, out, freq, t + offset, dur, 'sine', 0.32, 0.14);
+    }
   } else {
-    // Digital: three short square beeps.
-    for (let i = 0; i < 3; i++) tone(ac, out, 1046, t + i * 0.22, 0.12, 'square', 0.12);
+    // Digital: four calm double-beeps spanning 4 s.
+    for (let group = 0; group < 4; group++) {
+      const base = t + group * 1.0;
+      tone(ac, out, 1046, base, 0.12, 'square', 0.11);
+      tone(ac, out, 1046, base + 0.22, 0.12, 'square', 0.11);
+    }
+    // Gentle closing chirp so the full pattern spans ~4 s.
+    tone(ac, out, 1318, t + 3.7, 0.3, 'square', 0.08);
   }
 }
