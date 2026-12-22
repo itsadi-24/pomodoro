@@ -168,5 +168,22 @@ describe('StatsPanel', () => {
       expect((await screen.findAllByText('5 min')).length).toBe(2);
       expect(screen.queryByText("5 min · 0 sessions")).toBeNull();
     });
+
+    it('Month tab shows studied/missed markers, consistency stats, and per-day task detail', async () => {
+      await db.sessions.bulkPut([focus('a', 9, 25, 't1', -2), focus('b', 10, 30, 't1', 0)]);
+      render(<StatsPanel day={dayKey(NOW)} />);
+      tab('Month');
+      // 2 studied days (Dec 19, Dec 21) and 19 missed past days out of 21 elapsed days.
+      const studiedCell = await screen.findByRole('gridcell', { name: 'Dec 19: 25 min, studied' });
+      expect(studiedCell).toBeTruthy();
+      expect(screen.getByRole('gridcell', { name: 'Dec 20: 0 min, missed' })).toBeTruthy();
+      expect(screen.getByText('Consistency').nextElementSibling?.textContent).toBe('10%');
+      expect(screen.getByText('Missed days').nextElementSibling?.textContent).toBe('19');
+
+      // Tap Dec 19 to see its task breakdown.
+      fireEvent.click(studiedCell);
+      expect(screen.getByText('Dec 19: 25 min · 1 session')).toBeTruthy();
+      expect(screen.getAllByText('Ch.4 notes').length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

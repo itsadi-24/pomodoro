@@ -73,7 +73,16 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
   );
   const hours = useMemo(() => focusByHour(sessions, keySet), [sessions, keySet]);
   const taskRows = useMemo(() => byTask(sessions, keySet, tasks), [sessions, keySet, tasks]);
+  const pickedTasks = useMemo(() => (picked ? byTask(sessions, new Set([picked]), tasks) : []), [picked, sessions, tasks]);
+  const streakDays = useMemo(
+    () => new Set(keys.filter((k) => dayCounts(byDay.get(k)))),
+    [keys, byDay],
+  );
   const activeDays = keys.filter((k) => (byDay.get(k)?.focusSec ?? 0) > 0).length;
+  const studiedDays = streakDays.size;
+  const missedDays = keys.filter((k) => k < todayKey && !dayCounts(byDay.get(k))).length;
+  const countedTotal = studiedDays + missedDays;
+  const consistencyPct = countedTotal > 0 ? Math.round((studiedDays / countedTotal) * 100) : 0;
   const yearBest = useMemo(() => {
     let best = 0;
     let run = 0;
@@ -144,6 +153,11 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
               <p className="mt-2 min-h-5 text-sm text-muted">
                 {picked ? `${longDate(picked)}: ${mins(picked)} min` : 'Tap a day for details.'}
               </p>
+              {picked && pickedTasks.length > 0 && (
+                <div className="mt-2.5 border-t border-hairline pt-2.5">
+                  <TaskBreakdown rows={pickedTasks} />
+                </div>
+              )}
             </section>
           )}
 
@@ -160,6 +174,11 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
                   ? `${dayLabel(picked)}: ${fmtMin(pickedStats?.focusSec ?? 0)} · ${countsLine(pickedStats ?? summarize(byDay, []))}`
                   : 'Tap a bar for that day.'}
               </p>
+              {picked && pickedTasks.length > 0 && (
+                <div className="mt-2.5 border-t border-hairline pt-2.5">
+                  <TaskBreakdown rows={pickedTasks} />
+                </div>
+              )}
             </section>
           )}
 
@@ -171,7 +190,20 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
                 minutesByKey={Object.fromEntries(weeks.flat().map((k) => [k, mins(k)]))}
                 goalMin={goalMin}
                 todayKey={todayKey}
+                streakDays={streakDays}
+                selected={picked}
+                onSelect={setPicked}
               />
+              <p className="mt-2 min-h-5 text-sm text-muted">
+                {picked
+                  ? `${dayLabel(picked)}: ${fmtMin(pickedStats?.focusSec ?? 0)}${pickedStats ? ` · ${countsLine(pickedStats)}` : ' · missed'}`
+                  : 'Tap a day for details.'}
+              </p>
+              {picked && pickedTasks.length > 0 && (
+                <div className="mt-2.5 border-t border-hairline pt-2.5">
+                  <TaskBreakdown rows={pickedTasks} />
+                </div>
+              )}
             </section>
           )}
 
@@ -209,6 +241,14 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
             <div className={cell}>
               <dt className="text-faint">Best day</dt>
               <dd className="text-text">{sum.bestDay ? `${dayLabel(sum.bestDay)} · ${fmtMin(byDay.get(sum.bestDay)?.focusSec ?? 0)}` : '–'}</dd>
+            </div>
+            <div className={cell}>
+              <dt className="text-faint">Consistency</dt>
+              <dd className="tabular-nums text-text">{consistencyPct}%</dd>
+            </div>
+            <div className={cell}>
+              <dt className="text-faint">Missed days</dt>
+              <dd className="tabular-nums text-text">{missedDays}</dd>
             </div>
           </>
         )}

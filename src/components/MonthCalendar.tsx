@@ -1,3 +1,5 @@
+import { dayLabel } from '@/lib/format';
+
 interface Props {
   weeks: string[][];
   /** 0-based month being shown; keys from other months are faded. */
@@ -5,42 +7,90 @@ interface Props {
   minutesByKey: Record<string, number>;
   goalMin: number;
   todayKey: string;
+  /** Keys that count toward the study streak. */
+  streakDays?: Set<string>;
+  selected?: string | null;
+  onSelect?: (key: string) => void;
 }
 
 const HEADS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** Monday-first month grid: focus minutes and a mini goal bar per day. */
-export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey }: Props) {
+/** Monday-first month grid: focus minutes, streak hit/missed markers, and a mini goal bar per day. */
+export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, streakDays, selected, onSelect }: Props) {
   return (
-    <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Month calendar">
-      {HEADS.map((h) => (
-        <div key={h} className="pb-1 text-center text-[10px] uppercase tracking-wide text-faint">
-          {h}
-        </div>
-      ))}
-      {weeks.flat().map((key) => {
-        const min = minutesByKey[key] ?? 0;
-        const isToday = key === todayKey;
-        const future = key > todayKey;
-        const other = Number(key.slice(5, 7)) - 1 !== month0;
-        const pct = Math.min(100, goalMin > 0 ? (min / goalMin) * 100 : 0);
-        return (
-          <div
-            key={key}
-            role="gridcell"
-            aria-current={isToday ? 'date' : undefined}
-            className={`flex aspect-square flex-col justify-between rounded-lg border p-1 text-[10px] leading-tight ${
-              isToday ? 'border-[var(--accent)] bg-white/10' : 'border-hairline bg-white/[0.03]'
-            } ${future ? 'opacity-40' : ''} ${other ? 'opacity-25' : ''}`}
-          >
-            <span className={isToday ? 'font-semibold text-[var(--accent)]' : 'text-faint'}>{Number(key.slice(8))}</span>
-            <span className="tabular-nums text-text">{min > 0 ? min : ''}</span>
-            <span className="h-1 overflow-hidden rounded-full bg-white/10">
-              <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
-            </span>
+    <div>
+      <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Month calendar">
+        {HEADS.map((h) => (
+          <div key={h} className="pb-1 text-center text-[10px] uppercase tracking-wide text-faint">
+            {h}
           </div>
-        );
-      })}
+        ))}
+        {weeks.flat().map((key) => {
+          const min = minutesByKey[key] ?? 0;
+          const isToday = key === todayKey;
+          const future = key > todayKey;
+          const other = Number(key.slice(5, 7)) - 1 !== month0;
+          const pct = Math.min(100, goalMin > 0 ? (min / goalMin) * 100 : 0);
+          const isStreak = !other && !future && Boolean(streakDays?.has(key));
+          const missed = !other && key < todayKey && min === 0 && !isStreak;
+          const isSelected = selected === key;
+          const interactive = Boolean(onSelect && !other && !future);
+          const cls = `flex aspect-square flex-col justify-between rounded-lg border p-1 text-left text-[10px] leading-tight transition ${
+            isToday
+              ? 'border-[var(--accent)] bg-white/10'
+              : isSelected
+                ? 'border-white/70 bg-white/[0.09]'
+                : isStreak
+                  ? 'border-emerald-400/30 bg-emerald-400/[0.06]'
+                  : 'border-hairline bg-white/[0.03]'
+          } ${future ? 'opacity-40' : ''} ${other ? 'opacity-25' : ''} ${interactive ? 'ring-focus cursor-pointer hover:bg-white/[0.08]' : ''}`;
+          const status = isStreak ? ', studied' : missed ? ', missed' : '';
+          const body = (
+            <>
+              <span className="flex items-center justify-between gap-0.5">
+                <span className={isToday ? 'font-semibold text-[var(--accent)]' : 'text-faint'}>{Number(key.slice(8))}</span>
+                {isStreak && <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden />}
+                {missed && <span className="text-[9px] leading-none text-rose-300/60" aria-hidden>×</span>}
+              </span>
+              <span className="tabular-nums text-text">{min > 0 ? min : ''}</span>
+              <span className="h-1 overflow-hidden rounded-full bg-white/10">
+                <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
+              </span>
+            </>
+          );
+          if (interactive) {
+            return (
+              <button
+                key={key}
+                type="button"
+                role="gridcell"
+                aria-selected={isSelected}
+                aria-current={isToday ? 'date' : undefined}
+                aria-label={`${dayLabel(key)}: ${min} min${status}`}
+                onClick={() => onSelect?.(key)}
+                className={cls}
+              >
+                {body}
+              </button>
+            );
+          }
+          return (
+            <div key={key} role="gridcell" aria-current={isToday ? 'date' : undefined} className={cls}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2.5 flex items-center gap-3 text-[10px] text-faint" aria-hidden>
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-emerald-400" />
+          Studied
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="text-[11px] leading-none text-rose-300/70">×</span>
+          Missed
+        </span>
+      </div>
     </div>
   );
 }
