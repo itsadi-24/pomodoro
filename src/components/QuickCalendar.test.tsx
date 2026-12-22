@@ -7,7 +7,7 @@ import { QuickCalendar } from './QuickCalendar';
 
 beforeEach(async () => {
   await db.sessions.clear();
-  useSettings.getState().replaceAll({ ...DEFAULT_SETTINGS, drawerOpen: false, drawerTab: 'today' });
+  useSettings.getState().replaceAll({ ...DEFAULT_SETTINGS, drawerOpen: false, drawerTab: 'tasks' });
   useTasks.setState({
     tasks: [{ id: 't1', title: 'Physics ch.2', estimate: null, done: false, doneAt: null, createdAt: 0, order: 0 }],
   });
@@ -27,11 +27,12 @@ describe('QuickCalendar', () => {
       taskId: 't1',
     });
 
-    render(<QuickCalendar todayKey="2026-12-22" faded={false} />);
+    render(<QuickCalendar todayKey="2026-12-22" todayMin={25} />);
     fireEvent.click(screen.getByRole('button', { name: 'Study calendar' }));
 
     expect(await screen.findByRole('dialog', { name: 'Study calendar' })).toBeTruthy();
     const dec20 = await screen.findByRole('gridcell', { name: 'Dec 20: 25 min, studied' });
+    expect(dec20.textContent).toContain('25m');
     fireEvent.click(dec20);
     expect(screen.getByText('Dec 20: 25 min · 1 session')).toBeTruthy();
     expect(screen.getByText('Physics ch.2')).toBeTruthy();
@@ -41,7 +42,7 @@ describe('QuickCalendar', () => {
   });
 
   it('opens full stats drawer from the button and closes on Escape', async () => {
-    render(<QuickCalendar todayKey="2026-12-22" faded={false} />);
+    render(<QuickCalendar todayKey="2026-12-22" todayMin={25} />);
     fireEvent.click(screen.getByRole('button', { name: 'Study calendar' }));
     expect(screen.getByRole('dialog', { name: 'Study calendar' })).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -61,7 +62,7 @@ describe('QuickCalendar', () => {
         { id: 't2', title: 'Practice quiz', estimate: null, done: false, doneAt: null, createdAt: dec20, order: 1 },
       ],
     });
-    render(<QuickCalendar todayKey="2026-12-22" faded={false} />);
+    render(<QuickCalendar todayKey="2026-12-22" todayMin={25} />);
     const trigger = screen.getByRole('button', { name: 'Study calendar' });
     expect(trigger.textContent).not.toContain('Calendar');
 

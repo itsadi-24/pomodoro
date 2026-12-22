@@ -4,13 +4,13 @@ import { X } from 'lucide-react';
 import { useToasts } from '@/stores/toasts';
 import { Glass } from '@/components/ui/Glass';
 
-/** The one current toast: glass, bottom centre of the timer column, just above the bottom bar. */
+/** The one current toast: glass, top centre of the timer column, in the slot the quote uses. */
 export function Toasts() {
   const toast = useToasts((s) => s.current);
   const dismiss = useToasts((s) => s.dismiss);
 
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-[5.75rem] z-20 flex justify-center px-4 sm:bottom-[6.75rem]">
+    <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[3.75rem] z-10 flex justify-center px-4 sm:top-[4.75rem]">
       {toast && (
         <Glass
           key={toast.id}

@@ -23,7 +23,8 @@ export type SoundId =
   | 'pink'
   | 'brown'
   | 'white';
-export type DrawerTab = 'today' | 'tasks' | 'stats' | 'sounds' | 'looks' | 'settings';
+export const DRAWER_TABS = ['tasks', 'sounds', 'stats', 'looks', 'settings'] as const;
+export type DrawerTab = (typeof DRAWER_TABS)[number];
 export const SOUND_IDS: SoundId[] = [
   'rain',
   'tent',
@@ -91,7 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
     channels: Object.fromEntries(SOUND_IDS.map((id) => [id, { on: false, vol: 0.5 }])) as SoundsSettings['channels'],
   },
   drawerOpen: false,
-  drawerTab: 'today',
+  drawerTab: 'tasks',
 };
 
 /** Defaults overlaid with a (possibly partial/old) settings object; nested durations and sounds are deep-merged. */
@@ -104,6 +105,8 @@ export function mergeSettings(partial: Partial<Settings> | undefined): Settings 
   return {
     ...DEFAULT_SETTINGS,
     ...p,
+    // Saved before Today and Tasks merged, or junk: land on Tasks.
+    drawerTab: DRAWER_TABS.find((t) => t === p.drawerTab) ?? DEFAULT_SETTINGS.drawerTab,
     durations: { ...DEFAULT_SETTINGS.durations, ...(p.durations ?? {}) },
     sounds: { master: p.sounds?.master ?? DEFAULT_SETTINGS.sounds.master, channels },
   };

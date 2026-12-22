@@ -1,4 +1,4 @@
-import { dayLabel } from '@/lib/format';
+import { dayLabel, fmtDuration } from '@/lib/format';
 
 interface Props {
   weeks: string[][];
@@ -55,7 +55,8 @@ export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, 
                 {isStreak && <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden />}
                 {missed && <span className="text-[9px] leading-none text-rose-300/60" aria-hidden>×</span>}
               </span>
-              <span className="tabular-nums text-text">{min > 0 ? min : ''}</span>
+              {/* A hair space: "1h 15m" has to fit a 40 px square. */}
+              <span className="whitespace-nowrap tabular-nums tracking-tight text-text">{min > 0 ? fmtDuration(min).replace(' ', '\u200a') : ''}</span>
               <span className="h-1 overflow-hidden rounded-full bg-white/10">
                 <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
               </span>

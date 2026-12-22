@@ -1,20 +1,20 @@
 'use client';
 
-import { memo, useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { AudioLines, ChartNoAxesColumn, CheckSquare, ListTodo, Palette, Settings2, X, type LucideIcon } from 'lucide-react';
+import { memo, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { useSettings, type DrawerTab } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 
-const TABS: { id: DrawerTab; label: string; title: string; Icon: LucideIcon }[] = [
-  { id: 'today', label: 'Today', title: 'Today', Icon: ListTodo },
-  { id: 'tasks', label: 'Tasks', title: 'Tasks', Icon: CheckSquare },
-  { id: 'stats', label: 'Stats', title: 'Stats', Icon: ChartNoAxesColumn },
-  { id: 'sounds', label: 'Sounds', title: 'Sounds', Icon: AudioLines },
-  { id: 'looks', label: 'Looks', title: 'Looks', Icon: Palette },
-  { id: 'settings', label: 'Settings', title: 'Settings', Icon: Settings2 },
-];
+const TITLES: Record<DrawerTab, string> = {
+  tasks: 'Tasks',
+  sounds: 'Sounds',
+  stats: 'Stats',
+  looks: 'Looks',
+  settings: 'Settings',
+};
 
-export const DRAWER_TOGGLE_ID = 'drawer-toggle';
+/** The nav bar button that opens a panel; focus goes back to it when the panel closes. */
+export const navButtonId = (tab: DrawerTab) => `nav-${tab}`;
 export const DRAWER_ID = 'drawer';
 
 /** At this width and up the drawer docks beside the timer; below it overlays. Matches the `dock` breakpoint. */
@@ -57,15 +57,15 @@ export function toggleDrawer(): void {
   else openDrawer();
 }
 
-/** Focuses the Today tab's "Add a task" input, if it is on the page. */
+/** Focuses the task list's "Add a task" input, if it is on the page. */
 export function focusAddTaskInput(): void {
   // preventScroll: the drawer may still be sliding in; scrolling to it would shift the page.
   document.getElementById(ADD_TASK_INPUT_ID)?.focus({ preventScroll: true });
 }
 
-/** Opens the drawer at Today and, once it has rendered, focuses the add-task input (T key, "+ New task…"). */
-export function openTodayAndFocusInput(): void {
-  openDrawer('today');
+/** Opens the drawer at Tasks and, once it has rendered, focuses the add-task input (T key, "+ New task…"). */
+export function openTasksAndFocusInput(): void {
+  openDrawer('tasks');
   // Two frames: React commits the open drawer (no longer inert), then the input can take focus.
   requestAnimationFrame(() => requestAnimationFrame(focusAddTaskInput));
 }
@@ -73,17 +73,17 @@ export function openTodayAndFocusInput(): void {
 type Slots = Record<DrawerTab, ReactNode>;
 
 /**
- * The right-hand glass drawer with Today · Stats · Sounds · Looks · Settings. Open state and tab
- * persist in settings. At ≥ 1100 px it docks beside the timer; below that it overlays (from the
- * right on tablets, a bottom sheet under 640 px) over a scrim. Esc and the close button close it.
+ * The right-hand glass panel; the nav bar picks what it shows. Open state and panel persist in
+ * settings. At ≥ 1100 px it docks beside the timer; below that it overlays the timer (from the right
+ * on tablets, a bottom sheet under 640 px) over a scrim, leaving the nav bar in reach. Esc and the
+ * close button close it.
  */
 export const Drawer = memo(function Drawer(slots: Slots) {
   const open = useSettings((s) => s.drawerOpen);
   const tab = useSettings((s) => s.drawerTab);
-  const set = useSettings((s) => s.set);
   const docked = useDocked();
   const ref = useRef<HTMLElement>(null);
-  const tabRefs = useRef<Partial<Record<DrawerTab, HTMLButtonElement | null>>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -101,40 +101,21 @@ export const Drawer = memo(function Drawer(slots: Slots) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Opening the overlay (☰, D, Music…) moves focus into it, onto the active tab. The docked drawer
-  // is not modal, so it leaves focus where it was. Later tab changes don't steal focus.
+  // Opening the overlay moves focus to its heading. The docked panel leaves focus where it was.
   const wasOpen = useRef(open);
-  const latest = useRef({ docked, tab });
-  useEffect(() => {
-    latest.current = { docked, tab };
-  });
   useEffect(() => {
     const opened = open && !wasOpen.current;
     wasOpen.current = open;
-    if (opened && !latest.current.docked) tabRefs.current[latest.current.tab]?.focus({ preventScroll: true });
+    if (opened && !isDockedViewport()) heading.current?.focus({ preventScroll: true });
   }, [open]);
 
-  // Closing while focus is inside would drop it on <body>; hand it to the toggle instead.
+  // Closing while focus is inside would drop it on <body>; hand it to its nav button instead.
   useEffect(() => {
     if (open) return;
     if (ref.current?.contains(document.activeElement)) {
-      document.getElementById(DRAWER_TOGGLE_ID)?.focus({ preventScroll: true });
+      document.getElementById(navButtonId(useSettings.getState().drawerTab))?.focus({ preventScroll: true });
     }
   }, [open]);
-
-  const select = (id: DrawerTab) => set('drawerTab', id);
-
-  const onTabKey = (e: ReactKeyboardEvent) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const i = TABS.findIndex((t) => t.id === tab);
-    const next = TABS[(i + step + TABS.length) % TABS.length].id;
-    select(next);
-    tabRefs.current[next]?.focus();
-  };
-
-  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   return (
     <>
@@ -150,67 +131,30 @@ export const Drawer = memo(function Drawer(slots: Slots) {
         ref={ref}
         id={DRAWER_ID}
         role={docked ? undefined : 'dialog'}
-        aria-modal={docked ? undefined : true}
         aria-label="Panel"
         inert={!open}
         data-open={open}
-        className={`glass fixed inset-x-0 bottom-0 z-40 flex h-[85dvh] flex-col rounded-b-none rounded-t-[22px] bg-[rgba(12,13,30,0.82)] transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:h-auto sm:w-[var(--drawer-w)] sm:rounded-2xl dock:bg-[var(--glass)] ${
-          open ? 'translate-x-0 translate-y-0 opacity-100' : 'translate-y-full opacity-0 sm:translate-x-[calc(100%+2rem)] sm:translate-y-0'
+        className={`glass fixed inset-x-0 bottom-[var(--nav-h)] z-40 flex h-[calc(88dvh-var(--nav-h))] flex-col rounded-b-none rounded-t-[22px] bg-[rgba(12,13,30,0.9)] transition-[translate,opacity] duration-[240ms] ease-out motion-reduce:transition-none sm:inset-x-auto sm:bottom-20 sm:right-4 sm:top-4 sm:h-auto sm:w-[var(--drawer-w)] sm:rounded-3xl dock:bottom-4 dock:bg-[rgba(12,13,30,0.66)] ${
+          open ? 'translate-x-0 translate-y-0 opacity-100' : 'translate-y-[110%] opacity-0 sm:translate-x-[calc(100%+2rem)] sm:translate-y-0'
         }`}
       >
         <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/15 sm:hidden" />
-        <div className="flex items-start gap-1 px-2.5 pt-2 sm:px-3 sm:pt-3">
-          <div
-            role="tablist"
-            aria-label="Drawer sections"
-            className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]"
-            onKeyDown={onTabKey}
-          >
-            {TABS.map(({ id, label, Icon }) => {
-              const active = id === tab;
-              return (
-                <button
-                  key={id}
-                  ref={(el) => {
-                    tabRefs.current[id] = el;
-                  }}
-                  role="tab"
-                  id={`drawer-tab-${id}`}
-                  aria-selected={active}
-                  aria-controls="drawer-panel"
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => select(id)}
-                  className={`ring-focus group flex min-w-[3.1rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] tracking-wide transition-colors sm:text-[11px] ${
-                    active ? 'bg-white/[0.06] text-text' : 'text-faint hover:bg-white/[0.03] hover:text-muted'
-                  }`}
-                >
-                  <Icon className={`size-[18px] ${active ? 'text-[var(--accent)]' : ''}`} strokeWidth={1.75} aria-hidden />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex shrink-0 items-center justify-between px-6 pb-4 pt-4 sm:pt-6">
+          <h2 ref={heading} tabIndex={-1} className="font-serif text-[28px] font-medium leading-none text-text outline-none">
+            {TITLES[tab]}
+          </h2>
           <button
             onClick={closeDrawer}
-            aria-label="Close drawer"
+            aria-label="Close panel"
             title="Close (Esc)"
-            className="ring-focus grid size-9 shrink-0 place-items-center rounded-full text-faint transition hover:bg-white/[0.06] hover:text-text"
+            className="ring-focus -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-faint transition hover:bg-white/[0.06] hover:text-text"
           >
-            <X className="size-4" aria-hidden />
+            <X className="size-[18px]" aria-hidden />
           </button>
         </div>
-        <div className="mx-5 mt-3 h-px shrink-0 bg-hairline" />
-        <div
-          role="tabpanel"
-          id="drawer-panel"
-          aria-labelledby={`drawer-tab-${current.id}`}
-          className="flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-5 [scrollbar-color:rgba(255,255,255,0.12)_transparent] [scrollbar-width:thin]"
-        >
-          <h2 key={current.id} className="mb-5 animate-rise font-serif text-[26px] font-medium leading-none text-text">
-            {current.title}
-          </h2>
-          <div key={`${current.id}-body`} className="animate-rise">
-            {slots[current.id]}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-8 [scrollbar-color:rgba(255,255,255,0.12)_transparent] [scrollbar-width:thin]">
+          <div key={tab} className="animate-rise">
+            {slots[tab]}
           </div>
         </div>
       </aside>

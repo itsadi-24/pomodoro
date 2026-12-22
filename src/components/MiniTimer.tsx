@@ -10,6 +10,7 @@ import { MODE_LABEL } from '@/hooks/useTicker';
 import { formatClock, remainingSec } from '@/lib/timer';
 import { openPip, pipSupported } from '@/lib/pip';
 import { usePipSupported } from '@/hooks/usePipSupported';
+import { topBarButton } from '@/components/TopBar';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { blurAfterPointer } from '@/components/ui/blurAfterPointer';
 
@@ -126,14 +127,14 @@ export function useMiniTimer(onToggleTimer: () => void) {
     /** P key handler; undefined where unsupported. */
     onKey: supported ? () => void toggle() : undefined,
     button: supported ? (
-      <Tooltip label="Mini timer (P)">
+      <Tooltip label="Mini timer (P)" side="bottom">
         <button
           onClick={(e) => blurAfterPointer(() => void toggle())(e)}
-          className="ring-focus grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/[0.07] hover:text-text active:scale-95 max-sm:hidden"
+          className={`${topBarButton} max-sm:hidden`}
           aria-label="Mini timer"
           aria-pressed={win !== null}
         >
-          <PictureInPicture2 className="size-[18px]" strokeWidth={1.75} aria-hidden />
+          <PictureInPicture2 className="size-[17px]" strokeWidth={1.75} aria-hidden />
         </button>
       </Tooltip>
     ) : null,

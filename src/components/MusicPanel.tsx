@@ -47,6 +47,7 @@ export const MusicPanel = memo(function MusicPanel() {
 
   return (
     <div className="flex flex-col gap-4 text-sm text-muted" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+      <h3 className="font-serif text-xl font-medium leading-none text-text">Music</h3>
       <div className="flex items-center justify-center gap-2">
         <button onClick={() => p.setShuffle(!p.shuffle)} className={`${iconBtn} ${p.shuffle ? 'text-[var(--accent)]' : ''}`} aria-label="Shuffle" aria-pressed={p.shuffle} title="Shuffle">
           <Shuffle className="size-4" />
@@ -56,7 +57,7 @@ export const MusicPanel = memo(function MusicPanel() {
           onClick={p.toggle}
           disabled={!p.tracks.length}
           aria-label={p.playing ? 'Pause music' : 'Play music'}
-          className="grid size-11 place-items-center rounded-full bg-[var(--accent)] text-black/85 transition hover:brightness-110 disabled:opacity-40"
+          className="ring-focus grid size-11 place-items-center rounded-full bg-[var(--accent)] text-[#120e26] transition hover:brightness-110 disabled:bg-white/[0.06] disabled:text-faint"
         >
           {p.playing ? <Pause className="size-5" /> : <Play className="size-5" />}
         </button>
@@ -104,7 +105,7 @@ export const MusicPanel = memo(function MusicPanel() {
       {message && <p role="alert" className="text-sm text-[#fb7185]">{message}</p>}
 
       {p.tracks.length === 0 ? (
-        <p className="py-2 text-center text-faint">No music yet. Upload a file or paste a YouTube link.</p>
+        <p className="text-center text-xs text-faint">Your tracks will show up here.</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {p.tracks.map((t, i) => {

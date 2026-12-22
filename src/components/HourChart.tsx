@@ -27,7 +27,7 @@ export function HourChart({ hours }: Props) {
           );
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-faint" aria-hidden>
+      <div className="mt-1 flex justify-between text-xs text-faint" aria-hidden>
         <span>0</span>
         <span>6</span>
         <span>12</span>

@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 
 describe('SoundsPanel', () => {
-  it('lists all fourteen sounds, each with a switch and a volume slider, and the honest note', () => {
+  it('lists all fourteen sounds, each a switch, with a volume only while it is on, and the honest note', () => {
     render(<SoundsPanel />);
     for (const name of [
       'Rain',
@@ -29,6 +29,8 @@ describe('SoundsPanel', () => {
       'White noise',
     ]) {
       expect(screen.getByRole('switch', { name })).toHaveProperty('ariaChecked', 'false');
+      expect(screen.queryByRole('slider', { name: `${name} volume` })).toBeNull();
+      fireEvent.click(screen.getByRole('switch', { name }));
       expect(screen.getByRole('slider', { name: `${name} volume` })).toBeTruthy();
     }
     expect(screen.getByRole('slider', { name: 'Master volume' })).toBeTruthy();

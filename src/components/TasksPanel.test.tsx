@@ -13,6 +13,8 @@ beforeEach(async () => {
   await useTasks.getState().load();
 });
 
+const showAll = () => fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+
 describe('TasksPanel', () => {
   it('adds a task with status, priority, due date, and labels, persisted to IndexedDB', async () => {
     render(<TasksPanel />);
@@ -24,13 +26,14 @@ describe('TasksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Due date' }));
     fireEvent.click(screen.getByRole('button', { name: '2026-12-30' }));
     fireEvent.change(screen.getByLabelText('New task label'), { target: { value: 'study' } });
-    fireEvent.change(screen.getByLabelText('New task title'), { target: { value: 'Finish essay' } });
+    fireEvent.change(screen.getByLabelText('Add a task'), { target: { value: 'Finish essay' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
 
     expect(await screen.findByText('Finish essay')).toBeTruthy();
+    showAll();
     expect(screen.getByText('#study')).toBeTruthy();
     expect(screen.getAllByText('High').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('2026-12-30')).toBeTruthy();
+    expect(screen.getByTitle('2026-12-30')).toBeTruthy();
 
     const stored = await db.tasks.toArray();
     expect(stored).toHaveLength(1);
@@ -47,6 +50,7 @@ describe('TasksPanel', () => {
     await useTasks.getState().add('Alpha task', null, { status: 'todo', labels: ['work'] });
     await useTasks.getState().add('Beta task', null, { status: 'backlog', labels: ['home'] });
     render(<TasksPanel />);
+    showAll();
 
     fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: 'alpha' } });
     expect(screen.getByText('Alpha task')).toBeTruthy();
@@ -60,13 +64,15 @@ describe('TasksPanel', () => {
     expect(screen.getByText('Beta task')).toBeTruthy();
   });
 
-  it('advances task status and updates inline details', async () => {
+  it('changes status and priority in the details', async () => {
     await useTasks.getState().add('Read chapter');
     render(<TasksPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change status for Read chapter (Todo)' }));
+    showAll();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details for Read chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Status for Read chapter' }));
+    fireEvent.click(screen.getByRole('option', { name: 'In Progress' }));
     await waitFor(() => expect(useTasks.getState().tasks[0].status).toBe('in_progress'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details for Read chapter' }));
     fireEvent.click(screen.getByRole('button', { name: 'Priority for Read chapter' }));
     fireEvent.click(screen.getByRole('option', { name: 'Urgent' }));
     await waitFor(() => expect(useTasks.getState().tasks[0].priority).toBe('urgent'));
@@ -99,6 +105,7 @@ describe('TasksPanel', () => {
     ]);
     await useTasks.getState().load();
     render(<TasksPanel />);
+    showAll();
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter by date' }));
@@ -131,6 +138,7 @@ describe('TasksPanel', () => {
     await useTasks.getState().add('One', null, { labels: ['study', 'math'] });
     await useTasks.getState().add('Two', null, { labels: ['study'] });
     render(<TasksPanel />);
+    showAll();
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
     fireEvent.click(screen.getByRole('button', { name: 'Manage labels' }));

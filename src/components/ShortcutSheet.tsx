@@ -12,8 +12,8 @@ const KEYS: { keys: string[]; action: string }[] = [
   { keys: ['R'], action: 'Reset' },
   { keys: ['F'], action: 'Fullscreen' },
   { keys: ['M'], action: 'Play / pause music' },
-  { keys: ['D'], action: 'Open / close the drawer' },
-  { keys: ['T'], action: 'Today — add a task' },
+  { keys: ['D'], action: 'Open / close the panel' },
+  { keys: ['T'], action: 'Add a task' },
   { keys: ['P'], action: 'Mini timer (Chrome/Edge)' },
   { keys: ['?'], action: 'This sheet' },
   { keys: ['Esc'], action: 'Close' },
@@ -27,7 +27,7 @@ interface Props {
   onFullscreen: () => void;
 }
 
-/** The `?` sheet: every key, plus the fullscreen switch (which no longer has a button of its own). */
+/** The `?` sheet: every key, plus the fullscreen switch. */
 export function ShortcutSheet({ fullscreen, onFullscreen }: Props) {
   const open = useUi((s) => s.sheet === 'shortcuts');
   const close = useUi((s) => s.closeSheet);

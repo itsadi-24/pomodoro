@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ACCENT_HEX } from '@/lib/accents';
-import { useTicker, MODE_LABEL } from '@/hooks/useTicker';
+import { useTicker } from '@/hooks/useTicker';
 import { useShortcuts } from '@/hooks/useShortcuts';
 import { useSessions } from '@/hooks/useSessions';
 import { useFocusMode } from '@/hooks/useFocusMode';
@@ -31,13 +31,13 @@ import { Quote } from '@/components/Quote';
 import { TimerDisplay } from '@/components/TimerDisplay';
 import { WorkingOn } from '@/components/WorkingOn';
 import { BottomBar } from '@/components/BottomBar';
+import { NavBar } from '@/components/NavBar';
 import { QuickCalendar } from '@/components/QuickCalendar';
 import { Toasts } from '@/components/Toasts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ShortcutSheet } from '@/components/ShortcutSheet';
 import { confirmDialog } from '@/stores/confirm';
-import { Drawer, closeDrawer, isDockedViewport, openDrawer, openTodayAndFocusInput, toggleDrawer, useDocked } from '@/components/Drawer';
-import { TodayPanel } from '@/components/TodayPanel';
+import { Drawer, closeDrawer, isDockedViewport, openTasksAndFocusInput, toggleDrawer, useDocked } from '@/components/Drawer';
 import { TasksPanel } from '@/components/TasksPanel';
 import { StatsPanel } from '@/components/StatsPanel';
 import { MusicPanel } from '@/components/MusicPanel';
@@ -110,9 +110,9 @@ export function TimerScreen() {
   const accent = useSettings((s) => s.accent);
   const timerStyle = useSettings((s) => s.timerStyle);
   const longEvery = useSettings((s) => s.longEvery);
-  const dailyGoalMin = useSettings((s) => s.dailyGoalMin);
   const drawerOpen = useSettings((s) => s.drawerOpen);
   const sessions = useSessions();
+  const toastShown = useToasts((s) => s.current !== null);
   const [fullscreen, toggleFullscreen] = useFullscreen();
   const track = usePlayer((s) => (s.playing ? (s.tracks.find((t) => t.id === s.currentId)?.title ?? null) : null));
   const mix = useSettings((s) => s.sounds);
@@ -177,16 +177,6 @@ export function TimerScreen() {
     unlockAudio();
     useTimer.getState().setMode(m);
   };
-  const openMusic = () => {
-    const { drawerOpen: open, drawerTab: tab } = useSettings.getState();
-    if (open && tab === 'sounds') closeDrawer();
-    else openDrawer('sounds');
-  };
-  const openTasks = () => {
-    const { drawerOpen: open, drawerTab: tab } = useSettings.getState();
-    if (open && tab === 'tasks') closeDrawer();
-    else openDrawer('tasks');
-  };
   const toggleSheet = () => {
     const ui = useUi.getState();
     if (ui.sheet) ui.closeSheet();
@@ -200,44 +190,41 @@ export function TimerScreen() {
     fullscreen: toggleFullscreen,
     music: () => usePlayer.getState().toggle(),
     drawer: toggleDrawer,
-    today: openTodayAndFocusInput,
+    today: openTasksAndFocusInput,
     miniTimer: mini.onKey,
     sheet: toggleSheet,
   });
 
   const remaining = remainingSec(timer, now);
-  const done = timer.todayCounts.focus % longEvery;
-  const sessionN = timer.mode === 'focus' ? done + 1 : done === 0 && timer.todayCounts.focus > 0 ? longEvery : Math.max(1, done);
+  const inCycle = timer.todayCounts.focus % longEvery;
+  const label = timer.mode === 'focus' ? `Session ${inCycle + 1} of ${longEvery}` : timer.mode === 'long' ? 'Long break' : 'Short break';
   const byDay = useMemo(() => statsByDay(sessions), [sessions]);
   const todayKey = dayKey(now);
   const todayMin = Math.floor((byDay.get(todayKey)?.focusSec ?? 0) / 60);
   // Built once a day, not per tick: the panels are memoised and get the same elements while the clock runs.
   const slots = useMemo(
     () => ({
-      today: <TodayPanel />,
-      tasks: <TasksPanel />,
+      tasks: <TasksPanel day={todayKey} />,
       stats: <StatsPanel day={todayKey} />,
       sounds: (
-        <>
+        <div className="flex flex-col gap-10">
+          <SoundsPanel />
           <MusicPanel />
-          <div className="mt-10 border-t border-hairline pt-6">
-            <SoundsPanel />
-          </div>
-        </>
+        </div>
       ),
       looks: <LooksPanel />,
       settings: (
-        <>
+        <div className="flex flex-col gap-10">
           <SettingsPanel />
-          <section className="mt-10 border-t border-hairline pt-6">
-            <h2 className="mb-5 font-serif text-2xl font-medium leading-none text-text">Account</h2>
+          <section>
+            <h3 className="mb-4 font-serif text-xl font-medium leading-none text-text">Account</h3>
             <AccountPanel />
           </section>
-          <section className="mt-10 border-t border-hairline pt-6">
-            <h2 className="mb-5 font-serif text-2xl font-medium leading-none text-text">Data</h2>
+          <section>
+            <h3 className="mb-4 font-serif text-xl font-medium leading-none text-text">Data</h3>
             <DataPanel />
           </section>
-        </>
+        </div>
       ),
     }),
     [todayKey],
@@ -251,47 +238,36 @@ export function TimerScreen() {
         } ${hidden ? 'cursor-none' : ''}`}
       >
         <TopBar
-          todayMin={todayMin}
-          goalMin={dailyGoalMin}
-          drawerOpen={drawerOpen}
-          onToggleDrawer={toggleDrawer}
+          calendar={<QuickCalendar todayKey={todayKey} todayMin={todayMin} />}
+          miniTimer={mini.button}
           fullscreen={fullscreen}
           onToggleFullscreen={toggleFullscreen}
           onShortcuts={toggleSheet}
           faded={hidden}
         />
 
-        <div data-faded={hidden} className="chrome flex shrink-0 justify-center pt-1 sm:-mt-1">
-          <Quote now={now} />
+        {/* One slot: the quote, or a toast over it. Its height is reserved, so the clock never jumps. */}
+        <div data-faded={hidden} className="chrome flex h-16 shrink-0 items-center justify-center [@media(max-height:740px)]:hidden">
+          {!toastShown && <Quote now={now} />}
         </div>
 
-        <main className="flex min-h-0 flex-1 flex-col">
-          <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-2 sm:gap-[clamp(0.75rem,2dvh,1.5rem)]">
-            <div data-faded={hidden} className="chrome">
-              <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={(m) => void selectMode(m)} />
-            </div>
-            <TimerDisplay remaining={remaining} planned={timer.plannedSec} variant={timerStyle} label={MODE_LABEL[timer.mode]} />
-            <div className="flex flex-col items-center gap-1">
-              <WorkingOn />
-              <p data-faded={hidden} className="chrome text-xs tabular-nums tracking-wide text-faint">
-                Session {sessionN} of {longEvery}
-              </p>
-            </div>
-          </section>
-
-          <BottomBar
-            status={timer.status}
-            onToggle={toggle}
-            onReset={() => useTimer.getState().reset()}
-            onSkip={skip}
-            onMusic={openMusic}
-            onTasks={openTasks}
-            nowPlaying={nowPlaying}
-            miniTimer={mini.button}
-            faded={hidden}
+        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(0.75rem,2.4dvh,1.75rem)] px-4 pb-[calc(var(--nav-h)+1rem)] pt-2 sm:pb-[clamp(0.75rem,3dvh,2rem)]">
+          <div data-faded={hidden} className="chrome">
+            <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={(m) => void selectMode(m)} />
+          </div>
+          <TimerDisplay
+            remaining={remaining}
+            planned={timer.plannedSec}
+            variant={timerStyle}
+            mode={timer.mode}
+            focusCount={timer.todayCounts.focus}
+            longEvery={longEvery}
+            label={label}
           />
-          <QuickCalendar todayKey={todayKey} faded={hidden} />
+          <WorkingOn />
+          <BottomBar status={timer.status} onToggle={toggle} onReset={() => useTimer.getState().reset()} onSkip={skip} faded={hidden} />
         </main>
+        <NavBar nowPlaying={nowPlaying} faded={hidden} />
         <Toasts />
       </div>
 

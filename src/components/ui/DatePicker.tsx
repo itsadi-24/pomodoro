@@ -74,7 +74,7 @@ export function DatePicker({ value, onChange, ariaLabel, placeholder = 'Pick dat
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`ring-focus inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] tabular-nums transition ${
+        className={`ring-focus inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs tabular-nums transition ${
           value
             ? 'border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-white/[0.06] text-text'
             : 'border-hairline bg-white/[0.04] text-faint hover:bg-white/[0.07] hover:text-muted'

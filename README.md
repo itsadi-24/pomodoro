@@ -12,19 +12,20 @@ Then open http://localhost:3000.
 
 ## Layout
 
-- **Top bar:** wordmark, today's progress against your goal, streak, shortcuts and the drawer button.
-- **Centre:** Focus / Short / Long tabs (each shows today's completed sessions), the timer, "Working on" and the session count.
-- **Bottom bar:** Music and sounds, Reset, Start/Pause, Skip and, in Chrome/Edge, the Mini timer.
-- **Drawer (right):** tabs Today, Stats, Sounds, Looks and Settings; it remembers whether it was open and the last tab. At 1100 px and wider it sits beside the timer; below that it overlays (a bottom sheet on phones).
-- **Focus mode:** while a session is running and you have not touched the pointer or keyboard for 4 seconds, the bars and tabs fade out. Any movement brings them back, and it stays off while an overlay drawer, the shortcut sheet or a menu is open (the drawer docked beside the timer on wide screens doesn't stop it, and never fades itself). Turn it off in Settings › Timer.
+- **Top bar:** wordmark, today's focus time against your goal with your streak (press it for the calendar), and buttons for the mini timer (Chrome/Edge), fullscreen and shortcuts.
+- **Quote:** a short quote under the top bar, changing every 25 minutes.
+- **Centre:** Focus / Short / Long tabs (each shows today's completed sessions), the timer, "Working on" (the current task), and Reset, Start/Pause and Skip.
+- **Ring:** one arc per focus session before the long break. Finished arcs stay lit and the current one fills. On a break, a thin inner line counts the break.
+- **Navigation:** Tasks, Sounds, Stats, Looks and Settings along the bottom (a tab bar on phones). Press one to open its panel and again to close it. The app remembers the last panel. At 1100 px and wider it sits beside the timer; below that it overlays (a bottom sheet on phones).
+- **Focus mode:** while a session is running and you have not touched the pointer or keyboard for 4 seconds, the controls fade out. Any movement brings them back, and it stays off while an overlay panel, the shortcut sheet or a menu is open (the panel docked beside the timer on wide screens doesn't stop it, and never fades itself). Turn it off in Settings › Flow.
 
 ## Tasks and "Working on"
 
-Add tasks in the Today tab, then pick one under the timer ("Working on"). A completed focus session is credited to that task, and the Today tab shows each task's session count. Completing or deleting the selected task clears "Working on". When a session ends, a toast summarises it and can mark the task done.
+Add tasks in the Tasks panel, then click one there, or pick it under the timer, to work on it. A completed focus session is credited to that task, and the list shows each task's session count. **Today** lists what is in progress, due by today, or undated on your to-do list; **All** groups everything by status, with search and filters. Open a task for its status, priority, due date, labels, estimate and order. Completing or deleting the task you're working on clears it. When a session ends, a toast summarises it and can mark the task done.
 
 ## Sounds and music
 
-- **Sounds tab:** six background sounds made in the browser (rain, waves, wind, fire, brown noise, white noise) with a volume each and a master volume. They mix with music.
+- **Background sounds:** fourteen sounds as tiles. Tap one to play it and set its volume on the tile; a master volume covers them all. They mix with music.
 - **Music:** upload audio files or add YouTube links. Music and sounds can pause on breaks.
 
 ## Stats
@@ -48,8 +49,8 @@ In Chrome or Edge 116+, the Mini timer button (or P) opens a small always-on-top
 | R     | Reset                                       |
 | F     | Fullscreen                                  |
 | M     | Play / pause music                          |
-| D     | Open / close the drawer                     |
-| T     | Today tab and focus the "Add a task" input  |
+| D     | Open / close the panel                     |
+| T     | Open Tasks, ready to add a task             |
 | P     | Mini timer (Chrome/Edge)                    |
 | ?     | Shortcut sheet                              |
 | Esc   | Close                                       |
@@ -58,7 +59,7 @@ Keys are ignored while you are typing in a text field, and only ? works while th
 
 ## Your data
 
-Everything lives in this browser only: there is no server and no account. Clearing site data erases it, so use Export in Settings > Data regularly. Backups (version 2) hold your settings (but not whether the drawer is open, or its tab), sessions, tasks and YouTube links; version 1 backups still import. Import can merge or replace. Uploaded songs and photos are not included in the backup file.
+Everything lives in this browser only: there is no server and no account. Clearing site data erases it, so use Export in Settings > Data regularly. Backups (version 2) hold your settings (but not whether a panel is open, or which one), sessions, tasks and YouTube links; version 1 backups still import. Import can merge or replace. Uploaded songs and photos are not included in the backup file.
 
 ## Tests
 

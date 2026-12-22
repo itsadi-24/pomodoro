@@ -24,7 +24,6 @@ import {
 import { SOUND_IDS, useSettings, type SoundId, type SoundsSettings } from '@/stores/settings';
 import { SOUND_NAMES } from '@/lib/sounds';
 import { anySoundOn, startSounds, useSounds } from '@/hooks/useSoundEngine';
-import { Switch } from '@/components/ui/Switch';
 
 const ICONS: Record<SoundId, LucideIcon> = {
   rain: CloudRain,
@@ -43,9 +42,9 @@ const ICONS: Record<SoundId, LucideIcon> = {
   white: AudioLines,
 };
 
-const slider = 'h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)] transition-opacity';
+const slider = 'h-1 min-w-0 cursor-pointer accent-[var(--accent)]';
 
-/** Background sounds, each with a switch and a volume, a master volume and Pause all. */
+/** Background sounds as tiles: tap one to play it, and its volume appears on it. Plus a master volume and Pause all. */
 export const SoundsPanel = memo(function SoundsPanel() {
   const sounds = useSettings((s) => s.sounds);
   const set = useSettings((s) => s.set);
@@ -82,9 +81,9 @@ export const SoundsPanel = memo(function SoundsPanel() {
   return (
     <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="sounds-heading" className="font-serif text-2xl font-medium leading-none text-text">
+        <h3 id="sounds-heading" className="font-serif text-xl font-medium leading-none text-text">
           Background sounds
-        </h2>
+        </h3>
         <button
           onClick={onAction}
           disabled={!anyOn && !paused}
@@ -95,39 +94,49 @@ export const SoundsPanel = memo(function SoundsPanel() {
         </button>
       </div>
 
-      <ul className="flex flex-col gap-1.5">
+      <ul className="grid grid-cols-3 gap-2">
         {SOUND_IDS.map((id) => {
           const Icon = ICONS[id];
           const name = SOUND_NAMES[id];
           const { on, vol } = sounds.channels[id];
           return (
-            <li
-              key={id}
-              className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
-                on ? 'border-white/[0.08] bg-white/[0.06]' : 'border-transparent bg-white/[0.025]'
-              }`}
-            >
-              <Icon className={`size-[18px] shrink-0 transition-colors ${on ? 'text-[var(--accent)]' : 'text-faint'}`} strokeWidth={1.75} aria-hidden />
-              <span className={`w-[5.75rem] shrink-0 truncate text-sm transition-colors ${on ? 'text-text' : 'text-muted'}`}>{name}</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={vol}
-                onChange={(e) => setChannel(id, { vol: Number(e.target.value) })}
-                aria-label={`${name} volume`}
-                className={`${slider} ${on ? '' : 'opacity-40'}`}
-              />
-              <Switch label={name} checked={on} onChange={(v) => toggle(id, v)} />
+            // The slider sits over the tile's lower edge, so turning a sound on moves nothing.
+            <li key={id} className="relative">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={name}
+                onClick={() => toggle(id, !on)}
+                className={`ring-focus flex h-[92px] w-full flex-col items-center rounded-2xl px-1 pt-3.5 transition-colors ${
+                  on ? 'bg-[color-mix(in_oklab,var(--accent)_20%,transparent)] text-text' : 'bg-white/[0.04] text-muted hover:bg-white/[0.07] hover:text-text'
+                }`}
+              >
+                <span className={`flex max-w-full flex-col items-center gap-2 transition-transform motion-reduce:transition-none ${on ? '' : 'translate-y-2'}`}>
+                  <Icon className={`size-[22px] shrink-0 ${on ? 'text-[var(--accent)]' : ''}`} strokeWidth={1.6} aria-hidden />
+                  <span className="max-w-full truncate text-[13px] leading-tight">{name}</span>
+                </span>
+              </button>
+              {on && (
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={vol}
+                  onChange={(e) => setChannel(id, { vol: Number(e.target.value) })}
+                  aria-label={`${name} volume`}
+                  className={`${slider} absolute inset-x-3 bottom-3 animate-fade`}
+                />
+              )}
             </li>
           );
         })}
       </ul>
 
-      <div className="flex items-center gap-3 px-3">
+      <label className="flex items-center gap-3 px-1 text-sm text-muted">
         <Volume2 className="size-[18px] shrink-0 text-faint" strokeWidth={1.75} aria-hidden />
-        <span className="w-[5.75rem] shrink-0 text-sm text-muted">Master</span>
+        All sounds
         <input
           type="range"
           min={0}
@@ -136,11 +145,9 @@ export const SoundsPanel = memo(function SoundsPanel() {
           value={sounds.master}
           onChange={(e) => update({ ...sounds, master: Number(e.target.value) })}
           aria-label="Master volume"
-          className={slider}
+          className={`${slider} flex-1`}
         />
-        {/* Lines the slider up with the channel sliders above (the switch column). */}
-        <span className="w-11 shrink-0" aria-hidden />
-      </div>
+      </label>
 
       <p className="text-xs text-faint">Real ambient recordings &amp; in-browser noise</p>
     </section>

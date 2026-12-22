@@ -4,10 +4,10 @@ import { stubViewport } from '@/test/matchMedia';
 import { useSettings } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 import { Drawer, openDrawer } from './Drawer';
+import { NavBar } from './NavBar';
 
 const slots = {
-  today: <input aria-label="field" />,
-  tasks: <p>tasks slot</p>,
+  tasks: <input aria-label="field" />,
   stats: <p>stats slot</p>,
   sounds: <p>sounds slot</p>,
   looks: <p>looks slot</p>,
@@ -15,7 +15,7 @@ const slots = {
 };
 
 beforeEach(() => {
-  useSettings.setState({ drawerOpen: true, drawerTab: 'today' });
+  useSettings.setState({ drawerOpen: true, drawerTab: 'tasks' });
   useUi.setState({ sheet: null, menuOpen: 0 });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -28,17 +28,26 @@ describe('Drawer', () => {
     expect(screen.queryByLabelText('field')).toBeNull();
   });
 
-  it('clicking the Stats tab sets drawerTab and shows it', () => {
-    render(<Drawer {...slots} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Stats' }));
+  it('the nav bar switches panels, marks the open one, and closes it on a second press', () => {
+    render(
+      <>
+        <Drawer {...slots} />
+        <NavBar faded={false} />
+      </>,
+    );
+    const stats = screen.getByRole('button', { name: 'Stats' });
+    fireEvent.click(stats);
     expect(useSettings.getState().drawerTab).toBe('stats');
     expect(screen.getByText('stats slot')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Stats' }).getAttribute('aria-selected')).toBe('true');
+    expect(stats.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Tasks' }).getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(stats);
+    expect(useSettings.getState().drawerOpen).toBe(false);
   });
 
   it('the close button sets drawerOpen=false', () => {
     render(<Drawer {...slots} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
     expect(useSettings.getState().drawerOpen).toBe(false);
   });
 
@@ -81,11 +90,10 @@ describe('Drawer', () => {
     expect(document.activeElement).not.toBe(field);
   });
 
-  it('overlays as a modal dialog labelled Panel below 1100 px', () => {
+  it('overlays as a dialog labelled Panel below 1100 px, not modal: the nav bar stays usable', () => {
     stubViewport(false);
     render(<Drawer {...slots} />);
-    const d = screen.getByRole('dialog', { name: 'Panel' });
-    expect(d.getAttribute('aria-modal')).toBe('true');
+    expect(screen.getByRole('dialog', { name: 'Panel' }).hasAttribute('aria-modal')).toBe(false);
   });
 
   it('docks as a complementary region labelled Panel at 1100 px and up', () => {
@@ -95,11 +103,18 @@ describe('Drawer', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opening the overlay moves focus to the active tab', () => {
+  it('opening the overlay moves focus into it; closing hands it back to the nav button', () => {
     stubViewport(false);
     useSettings.setState({ drawerOpen: false, drawerTab: 'looks' });
-    render(<Drawer {...slots} />);
+    render(
+      <>
+        <Drawer {...slots} />
+        <NavBar faded={false} />
+      </>,
+    );
     act(() => openDrawer());
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Looks' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Looks' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Looks' }));
   });
 });

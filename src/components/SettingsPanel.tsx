@@ -10,8 +10,8 @@ const focusRing = 'ring-focus';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-[11px] font-medium uppercase tracking-[0.18em] text-faint">{title}</h3>
+    <section className="flex flex-col gap-4">
+      <h3 className="font-serif text-xl font-medium leading-none text-text">{title}</h3>
       {children}
     </section>
   );
@@ -48,7 +48,7 @@ function NumberField({ label, value, min, max, onCommit }: { label: string; valu
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit();
         }}
-        className={`w-20 rounded-lg border border-hairline bg-white/[0.04] px-2.5 py-1.5 text-right tabular-nums text-text ${focusRing}`}
+        className={`w-16 rounded-lg border border-transparent bg-white/[0.07] px-2 py-1.5 text-center tabular-nums text-text ${focusRing}`}
       />
     </label>
   );
@@ -61,7 +61,7 @@ function Toggle({ label, checked, onChange, disabled, note }: { label: string; c
         <span>{label}</span>
         <Switch label={label} checked={checked} onChange={onChange} disabled={disabled} />
       </div>
-      {note && <p className="text-xs text-faint">{note}</p>}
+      {note && <p className="max-w-[17.5rem] text-[13px] leading-snug text-faint">{note}</p>}
     </div>
   );
 }
@@ -73,7 +73,7 @@ const CHIMES: { id: Settings['chime']; label: string }[] = [
   { id: 'off', label: 'Off' },
 ];
 
-/** Timer (durations, focus mode), auto-start, daily goal, chime, notifications, sound-on-break. */
+/** Lengths and goal, how sessions flow into each other, and how you're told one has ended. */
 export const SettingsPanel = memo(function SettingsPanel() {
   const s = useSettings();
   const [notifNote, setNotifNote] = useState<string | null>(null);
@@ -98,21 +98,22 @@ export const SettingsPanel = memo(function SettingsPanel() {
   };
 
   return (
-    <div className="flex flex-col gap-6 text-sm text-muted">
+    <div className="flex flex-col gap-10 text-[15px] text-muted">
       <Section title="Timer">
         <NumberField label="Focus (min)" value={s.durations.focus} min={1} max={180} onCommit={(n) => setDuration('focus', n)} />
         <NumberField label="Short break (min)" value={s.durations.short} min={1} max={180} onCommit={(n) => setDuration('short', n)} />
         <NumberField label="Long break (min)" value={s.durations.long} min={1} max={180} onCommit={(n) => setDuration('long', n)} />
         <NumberField label="Long break every (sessions)" value={s.longEvery} min={2} max={10} onCommit={(n) => s.set('longEvery', n)} />
+        <NumberField label="Daily focus goal (min)" value={s.dailyGoalMin} min={10} max={720} onCommit={(n) => s.set('dailyGoalMin', n)} />
+      </Section>
+
+      <Section title="Flow">
         <Toggle
           label="Focus mode"
           checked={s.focusMode}
           onChange={(v) => s.set('focusMode', v)}
-          note="While the timer runs, fade the controls after 4 s without input. Move or press a key to bring them back."
+          note="While the timer runs, fade the controls after 4 seconds without input. Move or press a key to bring them back."
         />
-      </Section>
-
-      <Section title="Flow">
         <Toggle label="Auto-start breaks" checked={s.autoStartBreaks} onChange={(v) => s.set('autoStartBreaks', v)} />
         <Toggle label="Auto-start focus" checked={s.autoStartFocus} onChange={(v) => s.set('autoStartFocus', v)} />
         <Toggle
@@ -123,18 +124,14 @@ export const SettingsPanel = memo(function SettingsPanel() {
         />
       </Section>
 
-      <Section title="Goal">
-        <NumberField label="Daily focus goal (min)" value={s.dailyGoalMin} min={10} max={720} onCommit={(n) => s.set('dailyGoalMin', n)} />
-      </Section>
-
-      <Section title="Sound">
+      <Section title="End-of-session alert">
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-white/[0.04] p-1" role="group" aria-label="Chime">
           {CHIMES.map((c) => (
             <button
               key={c.id}
               onClick={() => s.set('chime', c.id)}
               aria-pressed={s.chime === c.id}
-              className={`rounded-lg py-1.5 text-xs transition ${focusRing} ${s.chime === c.id ? 'bg-white/[0.09] text-text' : 'text-muted hover:text-text'}`}
+              className={`rounded-lg py-1.5 text-[13px] transition ${focusRing} ${s.chime === c.id ? 'bg-white/[0.09] text-text' : 'text-muted hover:text-text'}`}
             >
               {c.label}
             </button>
@@ -153,14 +150,11 @@ export const SettingsPanel = memo(function SettingsPanel() {
           />
           <button
             onClick={() => playChime(s.chime, s.chimeVolume)}
-            className={`rounded-lg border border-hairline bg-white/[0.04] px-3 py-1.5 text-xs text-muted transition hover:bg-white/[0.08] hover:text-text ${focusRing}`}
+            className={`rounded-lg border border-hairline bg-white/[0.04] px-3 py-1.5 text-sm text-muted transition hover:bg-white/[0.08] hover:text-text ${focusRing}`}
           >
             Test
           </button>
         </div>
-      </Section>
-
-      <Section title="Notifications">
         <Toggle
           label="Desktop notifications"
           checked={s.notifications}
@@ -171,7 +165,7 @@ export const SettingsPanel = memo(function SettingsPanel() {
         {s.notifications && (
           <button
             onClick={() => notify('Pomodoro', 'Notifications are working.')}
-            className={`self-start rounded-lg border border-hairline bg-white/[0.04] px-3 py-1.5 text-xs text-muted transition hover:bg-white/[0.08] hover:text-text ${focusRing}`}
+            className={`self-start rounded-lg border border-hairline bg-white/[0.04] px-3 py-1.5 text-sm text-muted transition hover:bg-white/[0.08] hover:text-text ${focusRing}`}
           >
             Send test notification
           </button>

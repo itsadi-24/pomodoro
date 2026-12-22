@@ -13,6 +13,7 @@ import { useSettings } from '@/stores/settings';
 import { addDays, dayKey, monthGrid } from '@/lib/days';
 import { bestStreak, currentStreak, dayCounts, firstActivityDay } from '@/lib/streak';
 import { statsByDay, summarize } from '@/lib/stats';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { countsLine, dayLabel, fmtMin, monthLabel } from '@/lib/format';
 
 type Tab = 'today' | '7d' | 'month' | '30d' | 'year';
@@ -95,27 +96,21 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
   }, [keys, byDay]);
   const pickedStats = picked ? byDay.get(picked) : undefined;
   const multi = tab !== 'today';
-  const cell = 'rounded-xl border border-hairline bg-white/[0.04] px-3 py-2';
-  const heading = 'mb-2 font-serif text-lg font-medium text-text';
+  const heading = 'mb-3 font-serif text-xl font-medium leading-none text-text';
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
   return (
     <div>
-      <div role="tablist" className="glass mb-4 flex gap-0.5 !rounded-full p-1 text-xs">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => {
-              setTab(t.id);
-              setPicked(null);
-            }}
-            className={`ring-focus flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 transition ${tab === t.id ? 'bg-white/[0.14] text-text' : 'text-muted hover:text-text'}`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mb-6">
+        <SegmentedTabs
+          label="Range"
+          tabs={TABS}
+          value={tab}
+          onChange={(id) => {
+            setTab(id);
+            setPicked(null);
+          }}
+        />
       </div>
 
       {tab === 'month' && (
@@ -133,16 +128,16 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
         </select>
       )}
 
-      <p className="text-3xl font-light tabular-nums text-text">{tab === 'year' ? `${(sum.focusSec / 3600).toFixed(1)} h` : fmtMin(sum.focusSec)}</p>
-      <p className="mb-4 mt-1 text-sm text-muted">{tab === 'year' ? `${days(activeDays)} active · best streak ${days(yearBest)}` : countsLine(sum)}</p>
-      {tab === 'year' && <p className="-mt-3 mb-4 text-sm text-muted">{countsLine(sum)}</p>}
+      <p className="text-5xl font-light leading-none tracking-[-0.02em] tabular-nums text-text">{tab === 'year' ? `${(sum.focusSec / 3600).toFixed(1)} h` : fmtMin(sum.focusSec)}</p>
+      <p className="mb-6 mt-2.5 text-sm text-muted">{tab === 'year' ? `${days(activeDays)} active · best streak ${days(yearBest)}` : countsLine(sum)}</p>
+      {tab === 'year' && <p className="-mt-5 mb-6 text-sm text-muted">{countsLine(sum)}</p>}
 
       {!hasFocus ? (
-        <p className="glass mb-4 px-4 py-6 text-center text-sm text-muted">No focus sessions yet — start one and it&apos;ll show up here.</p>
+        <p className="mb-4 py-8 text-center text-sm text-muted">No focus sessions yet — start one and it&apos;ll show up here.</p>
       ) : (
         <>
           {tab === 'year' && (
-            <section className="glass mb-4 p-3">
+            <section className="mb-8">
               <YearHeatmap
                 key={todayKey}
                 cols={grid}
@@ -163,7 +158,7 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
           )}
 
           {(tab === '7d' || tab === '30d') && (
-            <section className="glass mb-4 p-3">
+            <section className="mb-8">
               <BarChart
                 bars={keys.map((k) => ({ key: k, label: tab === '7d' ? dayLabel(k) : String(Number(k.slice(8))), minutes: mins(k) }))}
                 goalMin={goalMin}
@@ -184,7 +179,7 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
           )}
 
           {tab === 'month' && (
-            <section className="glass mb-4 p-3">
+            <section className="mb-8">
               <MonthCalendar
                 weeks={weeks}
                 month0={m1 - 1}
@@ -210,14 +205,14 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
           )}
 
           {multi && (
-            <section className="glass mb-4 p-3">
+            <section className="mb-8">
               <h3 className={heading}>When you focus</h3>
               <HourChart hours={hours} />
             </section>
           )}
 
           {taskRows.length > 0 && (
-            <section className="glass mb-4 p-3">
+            <section className="mb-8">
               <h3 className={heading}>By task</h3>
               <TaskBreakdown rows={taskRows} />
             </section>
@@ -225,31 +220,31 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
         </>
       )}
 
-      <dl className="grid grid-cols-2 gap-2 text-sm">
-        <div className={cell}>
-          <dt className="text-faint">Current streak</dt>
-          <dd className="text-text">{days(streakNow)}</dd>
+      <dl className="divide-y divide-hairline border-y border-hairline text-[15px]">
+        <div className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className="text-muted">Current streak</dt>
+          <dd className="tabular-nums text-text">{days(streakNow)}</dd>
         </div>
-        <div className={cell}>
-          <dt className="text-faint">Best streak</dt>
-          <dd className="text-text">{days(streakBest)}</dd>
+        <div className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className="text-muted">Best streak</dt>
+          <dd className="tabular-nums text-text">{days(streakBest)}</dd>
         </div>
         {multi && (
           <>
-            <div className={cell}>
-              <dt className="text-faint">Daily average</dt>
-              <dd className="text-text">{fmtMin(sum.avgFocusSec)}</dd>
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-muted">Daily average</dt>
+              <dd className="tabular-nums text-text">{fmtMin(sum.avgFocusSec)}</dd>
             </div>
-            <div className={cell}>
-              <dt className="text-faint">Best day</dt>
-              <dd className="text-text">{sum.bestDay ? `${dayLabel(sum.bestDay)} · ${fmtMin(byDay.get(sum.bestDay)?.focusSec ?? 0)}` : '–'}</dd>
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-muted">Best day</dt>
+              <dd className="tabular-nums text-text">{sum.bestDay ? `${dayLabel(sum.bestDay)} · ${fmtMin(byDay.get(sum.bestDay)?.focusSec ?? 0)}` : '–'}</dd>
             </div>
-            <div className={cell}>
-              <dt className="text-faint">Consistency</dt>
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-muted">Consistency</dt>
               <dd className="tabular-nums text-text">{consistencyPct}%</dd>
             </div>
-            <div className={cell}>
-              <dt className="text-faint">Missed days</dt>
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="text-muted">Missed days</dt>
               <dd className="tabular-nums text-text">{missedDays}</dd>
             </div>
           </>

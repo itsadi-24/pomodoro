@@ -27,7 +27,7 @@ export function BarChart({ bars, goalMin, selected, onSelect }: Props) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="group" aria-label="Focus minutes per day">
       <line x1={0} x2={W} y1={y(goalMin)} y2={y(goalMin)} stroke="#eef0ff" strokeOpacity={0.35} strokeDasharray="4 4" />
-      <text x={W} y={y(goalMin) - 3} textAnchor="end" fontSize={9} fill="#a9acd0" fillOpacity={0.8}>
+      <text x={W} y={y(goalMin) - 3} textAnchor="end" fontSize={11} fill="#a9acd0" fillOpacity={0.8}>
         goal {goalMin} min
       </text>
       {bars.map((b, i) => {
@@ -48,7 +48,7 @@ export function BarChart({ bars, goalMin, selected, onSelect }: Props) {
                 onSelect(b.key);
               }
             }}
-            className="cursor-pointer outline-none"
+            className="ring-focus cursor-pointer outline-none"
           >
             <rect x={i * slot} y={0} width={slot} height={plotH} fill="transparent" />
             <rect
@@ -61,7 +61,7 @@ export function BarChart({ bars, goalMin, selected, onSelect }: Props) {
               fillOpacity={on ? 1 : 0.6}
             />
             {i % labelEvery === 0 && (
-              <text x={i * slot + slot / 2} y={H - 4} textAnchor="middle" fontSize={9} fill="#a9acd0" fillOpacity={on ? 1 : 0.8}>
+              <text x={i * slot + slot / 2} y={H - 4} textAnchor="middle" fontSize={11} fill="#a9acd0" fillOpacity={on ? 1 : 0.8}>
                 {b.label}
               </text>
             )}

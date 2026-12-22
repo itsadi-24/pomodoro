@@ -9,7 +9,7 @@ export interface ShortcutHandlers {
   music: () => void;
   /** D: open/close the drawer. */
   drawer: () => void;
-  /** T: the drawer's Today tab, focusing the add-task input. */
+  /** T: the task list, focusing the add-task input. */
   today: () => void;
   /** P: the mini timer, where supported. */
   miniTimer?: () => void;
@@ -40,7 +40,7 @@ function ownsSpace(target: EventTarget | null, pointerFocused: Element | null): 
 }
 
 /**
- * Space start/pause, S skip, R reset, F fullscreen, M music, D drawer, T today, P mini timer,
+ * Space start/pause, S skip, R reset, F fullscreen, M music, D drawer, T add a task, P mini timer,
  * ? shortcut sheet. Ignored while typing, and (except ?) while the sheet is open. Esc is handled by whatever it closes (sheet, menu, drawer),
  * so it also works from inside the drawer's inputs.
  */

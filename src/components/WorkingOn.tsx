@@ -6,12 +6,12 @@ import { useTasks } from '@/stores/tasks';
 import { useTimer } from '@/stores/timer';
 import { useUi } from '@/stores/ui';
 import { Glass } from '@/components/ui/Glass';
-import { openTodayAndFocusInput } from '@/components/Drawer';
+import { openTasksAndFocusInput } from '@/components/Drawer';
 
 const item =
   'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:bg-white/[0.08] hover:bg-white/[0.06]';
 
-/** "Working on ▾": picks the task focus sessions are credited to (not-done tasks, No task, + New task…). */
+/** The task under the clock: picks the one focus sessions are credited to (not-done tasks, No task, + New task…). */
 export function WorkingOn() {
   const tasks = useTasks((s) => s.tasks);
   const loaded = useTasks((s) => s.loaded);
@@ -94,12 +94,13 @@ export function WorkingOn() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="ring-focus group flex max-w-[min(22rem,86vw)] items-center gap-2 rounded-full px-3.5 py-1.5 text-sm text-muted transition hover:bg-white/[0.05]"
+        aria-label={`Working on: ${label}`}
+        className="ring-focus group flex max-w-[min(26rem,86vw)] items-center gap-2 rounded-full px-4 py-1.5 text-[17px] transition hover:bg-white/[0.06]"
       >
-        <span className="shrink-0">Working on</span>
+        <span className="shrink-0 text-muted">Working on</span>
         <span className={`truncate ${current ? 'text-text' : 'text-faint'}`}>{label}</span>
         <ChevronDown
-          className={`size-3.5 shrink-0 text-faint transition-transform duration-200 group-hover:text-muted ${open ? 'rotate-180' : ''}`}
+          className={`size-4 shrink-0 text-faint transition-transform duration-200 group-hover:text-muted ${open ? 'rotate-180' : ''}`}
           aria-hidden
         />
       </button>
@@ -129,7 +130,7 @@ export function WorkingOn() {
             role="menuitem"
             onClick={() => {
               close(false);
-              openTodayAndFocusInput();
+              openTasksAndFocusInput();
             }}
             className={`${item} text-muted`}
           >

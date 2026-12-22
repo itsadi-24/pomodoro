@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Flame, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, Flame, X } from 'lucide-react';
 import { Glass } from '@/components/ui/Glass';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { MonthCalendar } from '@/components/MonthCalendar';
@@ -16,11 +16,20 @@ import { dayKey, monthGrid } from '@/lib/days';
 import { statsByDay } from '@/lib/stats';
 import { bestStreak, currentStreak, dayCounts, firstActivityDay } from '@/lib/streak';
 import { byTask } from '@/lib/insights';
-import { countsLine, dayLabel, fmtMin, monthLabel } from '@/lib/format';
+import { countsLine, dayLabel, fmtDuration, fmtMin, monthLabel } from '@/lib/format';
 
 interface Props {
   todayKey: string;
-  faded: boolean;
+  todayMin: number;
+}
+
+function GoalRing({ pct }: { pct: number }) {
+  return (
+    <svg viewBox="0 0 18 18" fill="none" strokeWidth="2.2" className="size-[18px] shrink-0 -rotate-90" aria-hidden>
+      <circle cx="9" cy="9" r="7" stroke="rgba(255,255,255,0.16)" />
+      {pct > 0 && <circle cx="9" cy="9" r="7" stroke="var(--accent)" strokeLinecap="round" pathLength={100} strokeDasharray={`${pct} 200`} />}
+    </svg>
+  );
 }
 
 function shiftMonth(ym: string, delta: number): string {
@@ -29,8 +38,8 @@ function shiftMonth(ym: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Bottom-left floating calendar trigger with a popover for past records, streaks, and per-day tasks. */
-export function QuickCalendar({ todayKey, faded }: Props) {
+/** Today's focus time against the goal, with the streak. Opens a calendar of past records, streaks and tasks. */
+export function QuickCalendar({ todayKey, todayMin }: Props) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(todayKey.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(todayKey);
@@ -39,6 +48,8 @@ export function QuickCalendar({ todayKey, faded }: Props) {
   const sessions = useSessions();
   const tasks = useTasks((s) => s.tasks);
   const goalMin = useSettings((s) => s.dailyGoalMin);
+
+  const pct = goalMin > 0 ? Math.min(100, Math.round((todayMin / goalMin) * 100)) : 0;
 
   const currentMonth = todayKey.slice(0, 7);
   const [year, m1] = month.split('-').map(Number);
@@ -112,14 +123,13 @@ export function QuickCalendar({ todayKey, faded }: Props) {
   return (
     <div
       ref={root}
-      data-faded={open ? false : faded}
-      className="chrome fixed bottom-[clamp(0.75rem,2.8dvh,2rem)] left-6 z-30 hidden sm:block sm:left-8"
+      className="relative"
     >
       {open && (
         <Glass
           role="dialog"
           aria-label="Study calendar"
-          className="absolute bottom-full left-0 mb-3 w-[320px] max-w-[calc(100vw-3rem)] animate-rise bg-[rgba(12,13,30,0.9)] p-4"
+          className="fixed right-4 top-16 z-30 max-h-[calc(100dvh-5rem)] w-[376px] max-w-[calc(100vw-2rem)] animate-rise overflow-y-auto bg-[rgba(12,13,30,0.94)] p-4 text-left sm:absolute sm:right-0 sm:top-full sm:mt-2"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
@@ -158,21 +168,21 @@ export function QuickCalendar({ todayKey, faded }: Props) {
             </button>
           </div>
 
-          <dl className="mb-3 grid grid-cols-4 gap-1.5 text-center text-[11px]">
-            <div className="rounded-lg border border-hairline bg-white/[0.03] px-1.5 py-1.5">
-              <dt className="text-[10px] text-faint">Streak</dt>
+          <dl className="mb-3 grid grid-cols-4 text-center text-sm">
+            <div className="py-1">
+              <dt className="text-xs text-faint">Streak</dt>
               <dd className="tabular-nums text-text">{streakNow}d</dd>
             </div>
-            <div className="rounded-lg border border-hairline bg-white/[0.03] px-1.5 py-1.5">
-              <dt className="text-[10px] text-faint">Best</dt>
+            <div className="py-1">
+              <dt className="text-xs text-faint">Best</dt>
               <dd className="tabular-nums text-text">{streakBest}d</dd>
             </div>
-            <div className="rounded-lg border border-hairline bg-white/[0.03] px-1.5 py-1.5">
-              <dt className="text-[10px] text-faint">Studied</dt>
+            <div className="py-1">
+              <dt className="text-xs text-faint">Studied</dt>
               <dd className="tabular-nums text-emerald-300">{studiedCount}</dd>
             </div>
-            <div className="rounded-lg border border-hairline bg-white/[0.03] px-1.5 py-1.5">
-              <dt className="text-[10px] text-faint">Missed</dt>
+            <div className="py-1">
+              <dt className="text-xs text-faint">Missed</dt>
               <dd className="tabular-nums text-rose-300/80">{missedCount}</dd>
             </div>
           </dl>
@@ -246,23 +256,31 @@ export function QuickCalendar({ todayKey, faded }: Props) {
         </Glass>
       )}
 
-      <Tooltip label="Calendar & streaks">
+      <Tooltip label="Calendar and streaks" side="bottom" disabled={open}>
         <button
           type="button"
           onClick={blurAfterPointer(toggle)}
           aria-label="Study calendar"
+          aria-describedby="today-progress"
           aria-expanded={open}
-          className="glass ring-focus flex h-12 items-center gap-2 !rounded-full px-4 text-[13px] text-muted transition hover:bg-white/[0.08] hover:text-text active:scale-95"
+          className={`ring-focus flex h-9 items-center gap-2 rounded-full px-3 text-[13px] tabular-nums text-muted transition hover:bg-white/[0.06] ${open ? 'bg-white/[0.08]' : ''}`}
         >
-          <CalendarDays className={`size-[18px] shrink-0 ${open ? 'text-[var(--accent)]' : ''}`} strokeWidth={1.75} aria-hidden />
+          <GoalRing pct={pct} />
+          <span>
+            <span className="text-text">{fmtDuration(todayMin)}</span>
+            <span className="max-sm:hidden"> of {fmtDuration(goalMin)}</span>
+          </span>
           {streakNow > 0 && (
-            <span className="inline-flex items-center gap-0.5 tabular-nums text-xs text-text">
+            <span className="inline-flex items-center gap-0.5 text-text">
               <Flame className="size-3.5 text-orange-300" strokeWidth={1.75} aria-hidden />
               {streakNow}
             </span>
           )}
         </button>
       </Tooltip>
+      <span id="today-progress" hidden>
+        {`${fmtDuration(todayMin)} of ${fmtDuration(goalMin)} today, ${streakNow} day streak`}
+      </span>
     </div>
   );
 }

@@ -20,7 +20,7 @@ const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 describe('focus mode on the timer screen', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    useSettings.setState({ focusMode: true, drawerOpen: false, drawerTab: 'today' });
+    useSettings.setState({ focusMode: true, drawerOpen: false, drawerTab: 'looks' });
     useUi.setState({ sheet: null, menuOpen: 0 });
     useTimer.getState().hardReset();
     useTimer.getState().start();
@@ -102,12 +102,12 @@ describe('timer screen layout', () => {
     expect(useSettings.getState().drawerOpen).toBe(true);
   });
 
-  it('has a banner outside main, and the drawer toggle controls the drawer', () => {
+  it('has a banner outside main, and the nav buttons control the drawer', () => {
     useSettings.setState({ drawerOpen: false });
     render(<TimerScreen />);
     const banner = screen.getByRole('banner');
     expect(screen.getByRole('main').contains(banner)).toBe(false);
-    const toggle = screen.getByRole('button', { name: 'Drawer' });
+    const toggle = screen.getByRole('button', { name: 'Tasks' });
     const id = toggle.getAttribute('aria-controls');
     expect(id).toBeTruthy();
     expect(document.getElementById(id!)?.tagName).toBe('ASIDE');
@@ -139,8 +139,8 @@ describe('timer screen layout', () => {
     useTimer.getState().hardReset();
   });
 
-  it('BottomBar omits Stop and has a Tasks button that toggles the Tasks drawer tab', () => {
-    useSettings.setState({ drawerOpen: false, drawerTab: 'today' });
+  it('has no Stop, and the Tasks button toggles the Tasks panel', () => {
+    useSettings.setState({ drawerOpen: false, drawerTab: 'looks' });
     render(<TimerScreen />);
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
     const tasksBtn = screen.getByRole('button', { name: 'Tasks' });
@@ -148,6 +148,24 @@ describe('timer screen layout', () => {
     expect(useSettings.getState()).toMatchObject({ drawerOpen: true, drawerTab: 'tasks' });
     fireEvent.click(tasksBtn);
     expect(useSettings.getState().drawerOpen).toBe(false);
+  });
+});
+
+describe('ring label and quote', () => {
+  beforeEach(() => {
+    useSettings.setState({ drawerOpen: false, longEvery: 4 });
+    useTimer.getState().hardReset();
+  });
+  afterEach(() => useTimer.getState().hardReset());
+
+  it('names the session or break, and always shows the quote', () => {
+    render(<TimerScreen />);
+    expect(screen.getByText('Session 1 of 4')).toBeTruthy();
+    expect(screen.getByRole('figure')).toBeTruthy();
+    expect(screen.getByText('Working on')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^Short/ }));
+    expect(screen.getByText('Short break')).toBeTruthy();
+    expect(screen.getByRole('figure')).toBeTruthy();
   });
 });
 
@@ -162,7 +180,7 @@ describe('drawer panels while the timer runs', () => {
   });
   afterEach(() => {
     useTimer.getState().hardReset();
-    useSettings.setState({ drawerOpen: false, drawerTab: 'today' });
+    useSettings.setState({ drawerOpen: false, drawerTab: 'looks' });
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

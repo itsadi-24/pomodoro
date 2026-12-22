@@ -6,7 +6,7 @@ interface Props {
   now: number;
 }
 
-/** Subtle motivational quote that rotates every 25 minutes. */
+/** A motivational quote under the top bar; it rotates every 25 minutes. */
 export function Quote({ now }: Props) {
   const quote = getQuote(now);
   return (
@@ -17,8 +17,8 @@ export function Quote({ now }: Props) {
       >
         &ldquo;{quote.text}&rdquo;
       </blockquote>
-      <figcaption suppressHydrationWarning className="text-[11px] tracking-wide text-faint">
-        — {quote.author}
+      <figcaption suppressHydrationWarning className="text-xs text-muted">
+        {quote.author}
       </figcaption>
     </figure>
   );

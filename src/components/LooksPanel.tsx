@@ -9,9 +9,9 @@ import { SCENES } from './Scene';
 
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="font-serif text-lg font-medium leading-none text-text">{title}</h3>
+        <h3 className="font-serif text-xl font-medium leading-none text-text">{title}</h3>
         {aside}
       </div>
       {children}
@@ -105,7 +105,7 @@ export const LooksPanel = memo(function LooksPanel() {
   ];
 
   return (
-    <div className="flex flex-col gap-7 text-sm text-muted">
+    <div className="flex flex-col gap-10 text-sm text-muted">
       <Section title="Scene">
         <div role="group" aria-label="Scenes" className="grid grid-cols-2 gap-x-3 gap-y-3.5">
           {SCENES.map(({ id, label, Preview }) => {
@@ -120,7 +120,7 @@ export const LooksPanel = memo(function LooksPanel() {
                   <Preview />
                   {on && <CheckBadge />}
                 </div>
-                <span className={`truncate px-0.5 text-xs transition-colors ${on ? 'text-text' : 'text-muted group-hover:text-text'}`}>{label}</span>
+                <span className={`truncate px-0.5 text-[13px] transition-colors ${on ? 'text-text' : 'text-muted group-hover:text-text'}`}>{label}</span>
               </button>
             );
           })}
@@ -225,7 +225,7 @@ export const LooksPanel = memo(function LooksPanel() {
       </Section>
 
       <Section title="Ambient">
-        <div className="grid grid-cols-4 gap-1 rounded-xl border border-hairline bg-white/[0.025] p-1" role="group" aria-label="Ambient effect">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-white/[0.05] p-1" role="group" aria-label="Ambient effect">
           {(['off', 'motes', 'stars', 'rain', 'snow', 'petals', 'embers'] as const).map((a) => {
             const on = s.ambient === a;
             return (
@@ -233,7 +233,7 @@ export const LooksPanel = memo(function LooksPanel() {
                 key={a}
                 onClick={() => s.set('ambient', a)}
                 aria-pressed={on}
-                className={`ring-focus rounded-lg py-1.5 text-xs capitalize transition ${on ? 'bg-white/[0.09] text-text' : 'text-faint hover:text-text'}`}
+                className={`ring-focus rounded-lg py-1.5 text-[13px] capitalize transition ${on ? 'bg-white/[0.09] text-text' : 'text-faint hover:text-text'}`}
               >
                 {a}
               </button>
