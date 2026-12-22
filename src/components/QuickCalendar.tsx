@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Flame, X } from 'lucide-react';
 import { Glass } from '@/components/ui/Glass';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { TaskBreakdown } from '@/components/TaskBreakdown';
 import { openDrawer } from '@/components/Drawer';
@@ -245,22 +246,23 @@ export function QuickCalendar({ todayKey, faded }: Props) {
         </Glass>
       )}
 
-      <button
-        type="button"
-        onClick={blurAfterPointer(toggle)}
-        aria-label="Study calendar"
-        aria-expanded={open}
-        title="Calendar & streaks"
-        className="glass ring-focus flex h-12 items-center gap-2 !rounded-full px-4 text-[13px] text-muted transition hover:bg-white/[0.08] hover:text-text active:scale-95"
-      >
-        <CalendarDays className={`size-[18px] shrink-0 ${open ? 'text-[var(--accent)]' : ''}`} strokeWidth={1.75} aria-hidden />
-        {streakNow > 0 && (
-          <span className="inline-flex items-center gap-0.5 tabular-nums text-xs text-text">
-            <Flame className="size-3.5 text-orange-300" strokeWidth={1.75} aria-hidden />
-            {streakNow}
-          </span>
-        )}
-      </button>
+      <Tooltip label="Calendar & streaks">
+        <button
+          type="button"
+          onClick={blurAfterPointer(toggle)}
+          aria-label="Study calendar"
+          aria-expanded={open}
+          className="glass ring-focus flex h-12 items-center gap-2 !rounded-full px-4 text-[13px] text-muted transition hover:bg-white/[0.08] hover:text-text active:scale-95"
+        >
+          <CalendarDays className={`size-[18px] shrink-0 ${open ? 'text-[var(--accent)]' : ''}`} strokeWidth={1.75} aria-hidden />
+          {streakNow > 0 && (
+            <span className="inline-flex items-center gap-0.5 tabular-nums text-xs text-text">
+              <Flame className="size-3.5 text-orange-300" strokeWidth={1.75} aria-hidden />
+              {streakNow}
+            </span>
+          )}
+        </button>
+      </Tooltip>
     </div>
   );
 }

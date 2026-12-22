@@ -4,8 +4,9 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '@/lib/supabase';
-import { pushSettings, syncLightweightData } from '@/lib/sync';
+import { deleteCloudTask, pushSettings, pushTask, syncLightweightData } from '@/lib/sync';
 import { useSettings } from '@/stores/settings';
+import { setTaskSyncHooks } from '@/stores/tasks';
 
 interface AuthState {
   user: User | null;
@@ -108,10 +109,30 @@ export function useCloudSync(): void {
     };
     window.addEventListener('focus', onFocus);
 
+    setTaskSyncHooks({
+      upsert: (task) => {
+        const user = useAuth.getState().user;
+        if (!user) return;
+        void pushTask(client, user.id, task).then(
+          () => useAuth.setState({ lastSyncedAt: Date.now() }),
+          (err) => useAuth.setState({ error: err instanceof Error ? err.message : 'Sync failed' }),
+        );
+      },
+      remove: (id) => {
+        const user = useAuth.getState().user;
+        if (!user) return;
+        void deleteCloudTask(client, user.id, id).then(
+          () => useAuth.setState({ lastSyncedAt: Date.now() }),
+          (err) => useAuth.setState({ error: err instanceof Error ? err.message : 'Sync failed' }),
+        );
+      },
+    });
+
     return () => {
       mounted = false;
       sub.subscription.unsubscribe();
       offSettings();
+      setTaskSyncHooks(null);
       window.removeEventListener('focus', onFocus);
       if (syncTimer) {
         clearTimeout(syncTimer);

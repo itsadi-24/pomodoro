@@ -7,6 +7,7 @@ import { Drawer, openDrawer } from './Drawer';
 
 const slots = {
   today: <input aria-label="field" />,
+  tasks: <p>tasks slot</p>,
   stats: <p>stats slot</p>,
   sounds: <p>sounds slot</p>,
   looks: <p>looks slot</p>,

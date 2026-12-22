@@ -6,6 +6,7 @@ import { useTasks } from '@/stores/tasks';
 import { useTimer } from '@/stores/timer';
 import { useUi } from '@/stores/ui';
 import { useToasts } from '@/stores/toasts';
+import { confirmDialog } from '@/stores/confirm';
 import { useSessions } from '@/hooks/useSessions';
 import { taskSessionCounts } from '@/lib/insights';
 import { dayKey } from '@/lib/days';
@@ -293,7 +294,14 @@ function TaskRow({
         onEdit={startEdit}
         onMove={onMove}
         onDelete={() => {
-          if (window.confirm(`Delete "${task.title}"?`)) void attempt(remove(task.id));
+          void confirmDialog({
+            title: `Delete "${task.title}"?`,
+            message: 'This task will be removed from your list.',
+            confirmLabel: 'Delete',
+            destructive: true,
+          }).then((ok) => {
+            if (ok) void attempt(remove(task.id));
+          });
         }}
       />
     </li>

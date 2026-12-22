@@ -33,9 +33,12 @@ import { WorkingOn } from '@/components/WorkingOn';
 import { BottomBar } from '@/components/BottomBar';
 import { QuickCalendar } from '@/components/QuickCalendar';
 import { Toasts } from '@/components/Toasts';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ShortcutSheet } from '@/components/ShortcutSheet';
+import { confirmDialog } from '@/stores/confirm';
 import { Drawer, closeDrawer, isDockedViewport, openDrawer, openTodayAndFocusInput, toggleDrawer, useDocked } from '@/components/Drawer';
 import { TodayPanel } from '@/components/TodayPanel';
+import { TasksPanel } from '@/components/TasksPanel';
 import { StatsPanel } from '@/components/StatsPanel';
 import { MusicPanel } from '@/components/MusicPanel';
 import { SoundsPanel } from '@/components/SoundsPanel';
@@ -109,7 +112,6 @@ export function TimerScreen() {
   const longEvery = useSettings((s) => s.longEvery);
   const dailyGoalMin = useSettings((s) => s.dailyGoalMin);
   const drawerOpen = useSettings((s) => s.drawerOpen);
-  const drawerTab = useSettings((s) => s.drawerTab);
   const sessions = useSessions();
   const [fullscreen, toggleFullscreen] = useFullscreen();
   const track = usePlayer((s) => (s.playing ? (s.tracks.find((t) => t.id === s.currentId)?.title ?? null) : null));
@@ -149,23 +151,40 @@ export function TimerScreen() {
 
   const toggle = () => {
     unlockAudio();
-    if (timer.status === 'running') timer.pause();
-    else timer.start();
+    const s = useTimer.getState();
+    if (s.status === 'running') s.pause();
+    else s.start();
   };
   const mini = useMiniTimer(toggle);
   const skip = () => {
     unlockAudio();
-    timer.skip();
+    useTimer.getState().skip();
   };
-  const selectMode = (m: Mode) => {
-    if (m === timer.mode) return;
-    if (timer.status !== 'idle' && !window.confirm('End the current session?')) return;
+  const selectMode = async (m: Mode) => {
+    const s = useTimer.getState();
+    if (m === s.mode) return;
+    if (
+      s.status !== 'idle' &&
+      !(await confirmDialog({
+        title: 'End the current session?',
+        message: 'Progress of 1 minute or more will be saved to your history.',
+        confirmLabel: 'End session',
+      }))
+    ) {
+      return;
+    }
     unlockAudio();
-    timer.setMode(m);
+    useTimer.getState().setMode(m);
   };
   const openMusic = () => {
-    if (drawerOpen && drawerTab === 'sounds') closeDrawer();
+    const { drawerOpen: open, drawerTab: tab } = useSettings.getState();
+    if (open && tab === 'sounds') closeDrawer();
     else openDrawer('sounds');
+  };
+  const openTasks = () => {
+    const { drawerOpen: open, drawerTab: tab } = useSettings.getState();
+    if (open && tab === 'tasks') closeDrawer();
+    else openDrawer('tasks');
   };
   const toggleSheet = () => {
     const ui = useUi.getState();
@@ -196,6 +215,7 @@ export function TimerScreen() {
   const slots = useMemo(
     () => ({
       today: <TodayPanel />,
+      tasks: <TasksPanel />,
       stats: <StatsPanel day={todayKey} />,
       sounds: (
         <>
@@ -249,7 +269,7 @@ export function TimerScreen() {
         <main className="flex min-h-0 flex-1 flex-col">
           <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-2 sm:gap-[clamp(0.75rem,2dvh,1.5rem)]">
             <div data-faded={hidden} className="chrome">
-              <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={selectMode} />
+              <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={(m) => void selectMode(m)} />
             </div>
             <TimerDisplay remaining={remaining} planned={timer.plannedSec} variant={timerStyle} label={MODE_LABEL[timer.mode]} />
             <div className="flex flex-col items-center gap-1">
@@ -263,9 +283,10 @@ export function TimerScreen() {
           <BottomBar
             status={timer.status}
             onToggle={toggle}
-            onReset={() => timer.reset()}
+            onReset={() => useTimer.getState().reset()}
             onSkip={skip}
             onMusic={openMusic}
+            onTasks={openTasks}
             nowPlaying={nowPlaying}
             miniTimer={mini.button}
             faded={hidden}
@@ -277,6 +298,7 @@ export function TimerScreen() {
 
       <Drawer {...slots} />
       <ShortcutSheet fullscreen={fullscreen} onFullscreen={toggleFullscreen} />
+      <ConfirmDialog />
       <AudioEngine />
       {mini.portal}
     </>

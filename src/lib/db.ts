@@ -36,6 +36,9 @@ class PomodoroDB extends Dexie {
       sessions: 'id, startedAt, taskId',
       tasks: 'id, order, done',
     });
+    this.version(3).stores({
+      tasks: 'id, order, done, status',
+    });
   }
 }
 

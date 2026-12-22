@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { db } from '@/lib/db';
 import { useSettings, DEFAULT_SETTINGS } from '@/stores/settings';
 import { useTasks } from '@/stores/tasks';
 import { useTimer } from '@/stores/timer';
 import { dayKey } from '@/lib/days';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DataPanel } from './DataPanel';
 
 const T = 1_700_000_000_000;
@@ -47,13 +48,18 @@ describe('DataPanel', () => {
   it('replace with a v1 backup empties the tasks store and clears the current task', async () => {
     await useTasks.getState().add('old');
     useTimer.getState().setTask(useTasks.getState().tasks[0].id);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<DataPanel />);
+    render(
+      <>
+        <DataPanel />
+        <ConfirmDialog />
+      </>,
+    );
     choose(backupText);
     fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(dialog.querySelectorAll('button')[1]);
     await waitFor(() => expect(useTasks.getState().tasks).toEqual([]));
     expect(useTimer.getState().currentTaskId).toBeNull();
-    vi.restoreAllMocks();
   });
 
   it('merging a backup with tasks puts them in the tasks store', async () => {
@@ -65,11 +71,16 @@ describe('DataPanel', () => {
 
   it('reset all empties the tasks store', async () => {
     await useTasks.getState().add('old');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<DataPanel />);
+    render(
+      <>
+        <DataPanel />
+        <ConfirmDialog />
+      </>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Reset all data' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete everything' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Everything was reset'));
     expect(useTasks.getState().tasks).toEqual([]);
-    vi.restoreAllMocks();
   });
 });

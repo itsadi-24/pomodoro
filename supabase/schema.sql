@@ -27,6 +27,10 @@ create table if not exists public.tasks (
   done_at bigint,
   created_at bigint not null,
   sort_order double precision not null,
+  status text not null default 'todo' check (status in ('backlog', 'todo', 'in_progress', 'done', 'canceled')),
+  priority text not null default 'none' check (priority in ('none', 'low', 'medium', 'high', 'urgent')),
+  due_date text,
+  labels text[] not null default '{}',
   updated_at timestamptz not null default now(),
   primary key (user_id, id)
 );

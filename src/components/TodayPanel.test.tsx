@@ -5,6 +5,7 @@ import { useTasks } from '@/stores/tasks';
 import { useTimer } from '@/stores/timer';
 import { useUi } from '@/stores/ui';
 import { useToasts } from '@/stores/toasts';
+import { ConfirmDialog } from './ConfirmDialog';
 import { TodayPanel } from './TodayPanel';
 
 beforeEach(async () => {
@@ -143,20 +144,30 @@ describe('TodayPanel', () => {
   });
 
   it('Move down reorders; Delete asks to confirm and removes', async () => {
-    render(<TodayPanel />);
+    render(
+      <>
+        <TodayPanel />
+        <ConfirmDialog />
+      </>,
+    );
     await addTask('One');
     await addTask('Two');
     fireEvent.click(screen.getByRole('button', { name: 'More for One' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
     await waitFor(() => expect(useTasks.getState().tasks.map((t) => t.title)).toEqual(['Two', 'One']));
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: 'More for Two' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-    expect(confirm).toHaveBeenCalledWith('Delete "Two"?');
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(screen.getByText('Delete "Two"?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(useTasks.getState().tasks).toHaveLength(2);
+
     fireEvent.click(screen.getByRole('button', { name: 'More for Two' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(useTasks.getState().tasks.map((t) => t.title)).toEqual(['One']));
   });
 

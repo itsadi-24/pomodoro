@@ -1,0 +1,69 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { db } from '@/lib/db';
+import { useTasks } from '@/stores/tasks';
+import { useTimer } from '@/stores/timer';
+import { TasksPanel } from './TasksPanel';
+
+beforeEach(async () => {
+  await db.tasks.clear();
+  await db.sessions.clear();
+  useTasks.setState({ tasks: [], loaded: false });
+  useTimer.getState().setTask(null);
+  await useTasks.getState().load();
+});
+
+describe('TasksPanel', () => {
+  it('adds a task with status, priority, due date, and labels, persisted to IndexedDB', async () => {
+    render(<TasksPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Task options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'In Progress' }));
+    fireEvent.click(screen.getByRole('button', { name: 'High' }));
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-30' } });
+    fireEvent.change(screen.getByLabelText('New task label'), { target: { value: 'study' } });
+    fireEvent.change(screen.getByLabelText('New task title'), { target: { value: 'Finish essay' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+    expect(await screen.findByText('Finish essay')).toBeTruthy();
+    expect(screen.getByText('#study')).toBeTruthy();
+    expect(screen.getByText('High', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('2026-12-30')).toBeTruthy();
+
+    const stored = await db.tasks.toArray();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      title: 'Finish essay',
+      status: 'in_progress',
+      priority: 'high',
+      dueDate: '2026-12-30',
+      labels: ['study'],
+    });
+  });
+
+  it('filters tasks by search query and status', async () => {
+    await useTasks.getState().add('Alpha task', null, { status: 'todo', labels: ['work'] });
+    await useTasks.getState().add('Beta task', null, { status: 'backlog', labels: ['home'] });
+    render(<TasksPanel />);
+
+    fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: 'alpha' } });
+    expect(screen.getByText('Alpha task')).toBeTruthy();
+    expect(screen.queryByText('Beta task')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Backlog' }));
+    expect(screen.queryByText('Alpha task')).toBeNull();
+    expect(screen.getByText('Beta task')).toBeTruthy();
+  });
+
+  it('advances task status and updates inline details', async () => {
+    await useTasks.getState().add('Read chapter');
+    render(<TasksPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change status for Read chapter (Todo)' }));
+    await waitFor(() => expect(useTasks.getState().tasks[0].status).toBe('in_progress'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details for Read chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Urgent' }));
+    await waitFor(() => expect(useTasks.getState().tasks[0].priority).toBe('urgent'));
+  });
+});

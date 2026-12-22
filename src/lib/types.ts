@@ -18,6 +18,9 @@ export interface Durations {
   long: number;
 }
 
+export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'done' | 'canceled';
+export type TaskPriority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
+
 export interface Task {
   id: string;
   title: string;
@@ -26,4 +29,8 @@ export interface Task {
   doneAt: number | null;
   createdAt: number;
   order: number;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+  labels?: string[];
 }

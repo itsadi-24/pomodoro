@@ -1,12 +1,13 @@
 'use client';
 
 import { memo, useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { AudioLines, ChartNoAxesColumn, ListTodo, Palette, Settings2, X, type LucideIcon } from 'lucide-react';
+import { AudioLines, ChartNoAxesColumn, CheckSquare, ListTodo, Palette, Settings2, X, type LucideIcon } from 'lucide-react';
 import { useSettings, type DrawerTab } from '@/stores/settings';
 import { useUi } from '@/stores/ui';
 
 const TABS: { id: DrawerTab; label: string; title: string; Icon: LucideIcon }[] = [
   { id: 'today', label: 'Today', title: 'Today', Icon: ListTodo },
+  { id: 'tasks', label: 'Tasks', title: 'Tasks', Icon: CheckSquare },
   { id: 'stats', label: 'Stats', title: 'Stats', Icon: ChartNoAxesColumn },
   { id: 'sounds', label: 'Sounds', title: 'Sounds', Icon: AudioLines },
   { id: 'looks', label: 'Looks', title: 'Looks', Icon: Palette },
@@ -158,8 +159,13 @@ export const Drawer = memo(function Drawer(slots: Slots) {
         }`}
       >
         <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/15 sm:hidden" />
-        <div className="flex items-start gap-1 px-3 pt-2 sm:pt-3">
-          <div role="tablist" aria-label="Drawer sections" className="flex flex-1 gap-0.5" onKeyDown={onTabKey}>
+        <div className="flex items-start gap-1 px-2.5 pt-2 sm:px-3 sm:pt-3">
+          <div
+            role="tablist"
+            aria-label="Drawer sections"
+            className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]"
+            onKeyDown={onTabKey}
+          >
             {TABS.map(({ id, label, Icon }) => {
               const active = id === tab;
               return (
@@ -174,7 +180,7 @@ export const Drawer = memo(function Drawer(slots: Slots) {
                   aria-controls="drawer-panel"
                   tabIndex={active ? 0 : -1}
                   onClick={() => select(id)}
-                  className={`ring-focus group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] tracking-wide transition-colors ${
+                  className={`ring-focus group flex min-w-[3.1rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] tracking-wide transition-colors sm:text-[11px] ${
                     active ? 'bg-white/[0.06] text-text' : 'text-faint hover:bg-white/[0.03] hover:text-muted'
                   }`}
                 >

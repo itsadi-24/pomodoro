@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { db, type Track } from '@/lib/db';
-import type { SessionRecord, Task } from '@/lib/types';
+import type { SessionRecord, Task, TaskPriority, TaskStatus } from '@/lib/types';
 import { DEFAULT_SETTINGS, mergeSettings, useSettings, type Settings } from '@/stores/settings';
 import { useTimer } from '@/stores/timer';
 
@@ -28,6 +28,10 @@ interface TaskRow {
   done_at: number | null;
   created_at: number;
   sort_order: number;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string | null;
+  labels: string[];
 }
 
 interface TrackRow {
@@ -80,6 +84,10 @@ const taskToRow = (userId: string, t: Task): TaskRow => ({
   done_at: t.doneAt,
   created_at: t.createdAt,
   sort_order: t.order,
+  status: t.status ?? (t.done ? 'done' : 'todo'),
+  priority: t.priority ?? 'none',
+  due_date: t.dueDate ?? null,
+  labels: t.labels ?? [],
 });
 
 const rowToTask = (r: TaskRow): Task => ({
@@ -90,7 +98,25 @@ const rowToTask = (r: TaskRow): Task => ({
   doneAt: r.done_at === null ? null : Number(r.done_at),
   createdAt: Number(r.created_at),
   order: r.sort_order,
+  status: r.status ?? (r.done ? 'done' : 'todo'),
+  priority: r.priority ?? 'none',
+  dueDate: r.due_date ?? null,
+  labels: Array.isArray(r.labels) ? r.labels : [],
 });
+
+/** Pushes a single task change to Supabase. */
+export async function pushTask(client: SupabaseClient, userId: string, task: Task): Promise<void> {
+  const { error } = await client
+    .from('tasks')
+    .upsert({ ...taskToRow(userId, task), updated_at: new Date().toISOString() }, { onConflict: 'user_id,id' });
+  if (error) throw new Error(error.message);
+}
+
+/** Deletes a single task from Supabase. */
+export async function deleteCloudTask(client: SupabaseClient, userId: string, id: string): Promise<void> {
+  const { error } = await client.from('tasks').delete().eq('user_id', userId).eq('id', id);
+  if (error) throw new Error(error.message);
+}
 
 const trackToRow = (userId: string, t: Track): TrackRow => ({
   user_id: userId,
@@ -131,7 +157,7 @@ export async function syncLightweightData(
 ): Promise<void> {
   const [cloudSessionsRes, cloudTasksRes, cloudTracksRes, cloudSettingsRes] = await Promise.all([
     client.from('sessions').select('user_id,id,mode,started_at,ended_at,planned_sec,focused_sec,completed,task_id'),
-    client.from('tasks').select('user_id,id,title,estimate,done,done_at,created_at,sort_order'),
+    client.from('tasks').select('user_id,id,title,estimate,done,done_at,created_at,sort_order,status,priority,due_date,labels'),
     client.from('tracks').select('user_id,id,kind,title,sort_order,auto_title,youtube'),
     client.from('settings').select('data').eq('user_id', userId).maybeSingle(),
   ]);

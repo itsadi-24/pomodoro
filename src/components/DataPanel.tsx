@@ -9,6 +9,7 @@ import { useSettings, DEFAULT_SETTINGS } from '@/stores/settings';
 import { useTimer } from '@/stores/timer';
 import { usePlayer } from '@/stores/player';
 import { useTasks } from '@/stores/tasks';
+import { confirmDialog } from '@/stores/confirm';
 
 const focusRing = 'ring-focus';
 // Colours stay out of the base, so the Reset button's rose border and text don't fight them.
@@ -61,7 +62,17 @@ export const DataPanel = memo(function DataPanel() {
 
   const apply = async (mode: 'merge' | 'replace') => {
     if (!pending) return;
-    if (mode === 'replace' && !window.confirm('Replace all your sessions with the backup?')) return;
+    if (
+      mode === 'replace' &&
+      !(await confirmDialog({
+        title: 'Replace all data with backup?',
+        message: 'Your current sessions, tasks, and YouTube links will be replaced.',
+        confirmLabel: 'Replace',
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
     try {
       await applyBackup(pending, mode);
       await useTasks.getState().load();
@@ -77,8 +88,20 @@ export const DataPanel = memo(function DataPanel() {
   };
 
   const resetAll = async () => {
-    if (!window.confirm('Delete ALL your sessions, tasks, music and photos, and reset settings?')) return;
-    if (!window.confirm('This cannot be undone. Really delete everything?')) return;
+    const first = await confirmDialog({
+      title: 'Delete all local data?',
+      message: 'This removes all your sessions, tasks, music, and photos, and resets settings.',
+      confirmLabel: 'Continue',
+      destructive: true,
+    });
+    if (!first) return;
+    const second = await confirmDialog({
+      title: 'Really delete everything?',
+      message: 'This action cannot be undone.',
+      confirmLabel: 'Delete everything',
+      destructive: true,
+    });
+    if (!second) return;
     try {
       usePlayer.getState().pause();
       await Promise.all([db.sessions.clear(), db.tracks.clear(), db.photos.clear(), db.tasks.clear()]);

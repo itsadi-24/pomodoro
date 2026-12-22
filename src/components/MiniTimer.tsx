@@ -10,6 +10,7 @@ import { MODE_LABEL } from '@/hooks/useTicker';
 import { formatClock, remainingSec } from '@/lib/timer';
 import { openPip, pipSupported } from '@/lib/pip';
 import { usePipSupported } from '@/hooks/usePipSupported';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { blurAfterPointer } from '@/components/ui/blurAfterPointer';
 
 interface Props {
@@ -125,15 +126,16 @@ export function useMiniTimer(onToggleTimer: () => void) {
     /** P key handler; undefined where unsupported. */
     onKey: supported ? () => void toggle() : undefined,
     button: supported ? (
-      <button
-        onClick={(e) => blurAfterPointer(() => void toggle())(e)}
-        className="ring-focus grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/[0.07] hover:text-text active:scale-95 max-sm:hidden"
-        title="Mini timer (P)"
-        aria-label="Mini timer"
-        aria-pressed={win !== null}
-      >
-        <PictureInPicture2 className="size-[18px]" strokeWidth={1.75} aria-hidden />
-      </button>
+      <Tooltip label="Mini timer (P)">
+        <button
+          onClick={(e) => blurAfterPointer(() => void toggle())(e)}
+          className="ring-focus grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/[0.07] hover:text-text active:scale-95 max-sm:hidden"
+          aria-label="Mini timer"
+          aria-pressed={win !== null}
+        >
+          <PictureInPicture2 className="size-[18px]" strokeWidth={1.75} aria-hidden />
+        </button>
+      </Tooltip>
     ) : null,
     portal: win ? <MiniTimer win={win} onToggle={onToggleTimer} /> : null,
   };

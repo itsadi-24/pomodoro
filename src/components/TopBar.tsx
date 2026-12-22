@@ -2,6 +2,7 @@
 
 import { Flame, Maximize, Minimize, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { DRAWER_ID, DRAWER_TOGGLE_ID } from '@/components/Drawer';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 interface Props {
   todayMin: number;
@@ -74,37 +75,41 @@ export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, 
           <span className={streak > 0 ? 'text-text' : ''}>{streak}</span>
         </span>
         <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
-        <button onClick={onShortcuts} aria-label="Keyboard shortcuts" title="Shortcuts (?)" className={`${iconBtn} hidden sm:grid`}>
-          <span aria-hidden className="text-[15px] font-medium leading-none">?</span>
-        </button>
-        <button
-          onClick={onToggleFullscreen}
-          aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          aria-pressed={fullscreen}
-          title={fullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
-          className={iconBtn}
-        >
-          {fullscreen ? (
-            <Minimize className="size-[17px]" strokeWidth={1.75} aria-hidden />
-          ) : (
-            <Maximize className="size-[17px]" strokeWidth={1.75} aria-hidden />
-          )}
-        </button>
-        <button
-          id={DRAWER_TOGGLE_ID}
-          onClick={onToggleDrawer}
-          aria-label="Drawer"
-          aria-expanded={drawerOpen}
-          aria-controls={DRAWER_ID}
-          title="Drawer (D)"
-          className={iconBtn}
-        >
-          {drawerOpen ? (
-            <PanelRightClose className="size-[18px]" strokeWidth={1.75} aria-hidden />
-          ) : (
-            <PanelRightOpen className="size-[18px]" strokeWidth={1.75} aria-hidden />
-          )}
-        </button>
+        <Tooltip label="Shortcuts (?)" side="bottom">
+          <button onClick={onShortcuts} aria-label="Keyboard shortcuts" className={`${iconBtn} hidden sm:grid`}>
+            <span aria-hidden className="text-[15px] font-medium leading-none">?</span>
+          </button>
+        </Tooltip>
+        <Tooltip label={fullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'} side="bottom">
+          <button
+            onClick={onToggleFullscreen}
+            aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            aria-pressed={fullscreen}
+            className={iconBtn}
+          >
+            {fullscreen ? (
+              <Minimize className="size-[17px]" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <Maximize className="size-[17px]" strokeWidth={1.75} aria-hidden />
+            )}
+          </button>
+        </Tooltip>
+        <Tooltip label={drawerOpen ? 'Close panel (D)' : 'Open panel (D)'} side="bottom">
+          <button
+            id={DRAWER_TOGGLE_ID}
+            onClick={onToggleDrawer}
+            aria-label="Drawer"
+            aria-expanded={drawerOpen}
+            aria-controls={DRAWER_ID}
+            className={iconBtn}
+          >
+            {drawerOpen ? (
+              <PanelRightClose className="size-[18px]" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <PanelRightOpen className="size-[18px]" strokeWidth={1.75} aria-hidden />
+            )}
+          </button>
+        </Tooltip>
       </div>
     </header>
   );

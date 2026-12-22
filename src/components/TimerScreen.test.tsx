@@ -138,6 +138,17 @@ describe('timer screen layout', () => {
     expect(document.activeElement).toBe(tab);
     useTimer.getState().hardReset();
   });
+
+  it('BottomBar omits Stop and has a Tasks button that toggles the Tasks drawer tab', () => {
+    useSettings.setState({ drawerOpen: false, drawerTab: 'today' });
+    render(<TimerScreen />);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    const tasksBtn = screen.getByRole('button', { name: 'Tasks' });
+    fireEvent.click(tasksBtn);
+    expect(useSettings.getState()).toMatchObject({ drawerOpen: true, drawerTab: 'tasks' });
+    fireEvent.click(tasksBtn);
+    expect(useSettings.getState().drawerOpen).toBe(false);
+  });
 });
 
 describe('drawer panels while the timer runs', () => {

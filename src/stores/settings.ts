@@ -23,7 +23,7 @@ export type SoundId =
   | 'pink'
   | 'brown'
   | 'white';
-export type DrawerTab = 'today' | 'stats' | 'sounds' | 'looks' | 'settings';
+export type DrawerTab = 'today' | 'tasks' | 'stats' | 'sounds' | 'looks' | 'settings';
 export const SOUND_IDS: SoundId[] = [
   'rain',
   'tent',
