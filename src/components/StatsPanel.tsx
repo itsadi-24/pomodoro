@@ -11,7 +11,7 @@ import { byTask, focusByHour, yearGrid } from '@/lib/insights';
 import { useSessions } from '@/hooks/useSessions';
 import { useSettings } from '@/stores/settings';
 import { addDays, dayKey, monthGrid } from '@/lib/days';
-import { bestStreak, currentStreak, dayCounts } from '@/lib/streak';
+import { bestStreak, currentStreak, dayCounts, firstActivityDay } from '@/lib/streak';
 import { statsByDay, summarize } from '@/lib/stats';
 import { countsLine, dayLabel, fmtMin, monthLabel } from '@/lib/format';
 
@@ -78,9 +78,10 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
     () => new Set(keys.filter((k) => dayCounts(byDay.get(k)))),
     [keys, byDay],
   );
+  const startKey = useMemo(() => firstActivityDay(sessions, tasks, todayKey), [sessions, tasks, todayKey]);
   const activeDays = keys.filter((k) => (byDay.get(k)?.focusSec ?? 0) > 0).length;
   const studiedDays = streakDays.size;
-  const missedDays = keys.filter((k) => k < todayKey && !dayCounts(byDay.get(k))).length;
+  const missedDays = keys.filter((k) => k < todayKey && k >= startKey && !dayCounts(byDay.get(k))).length;
   const countedTotal = studiedDays + missedDays;
   const consistencyPct = countedTotal > 0 ? Math.round((studiedDays / countedTotal) * 100) : 0;
   const yearBest = useMemo(() => {
@@ -191,12 +192,13 @@ export const StatsPanel = memo(function StatsPanel({ day }: { day?: string }) {
                 goalMin={goalMin}
                 todayKey={todayKey}
                 streakDays={streakDays}
+                startKey={startKey}
                 selected={picked}
                 onSelect={setPicked}
               />
               <p className="mt-2 min-h-5 text-sm text-muted">
                 {picked
-                  ? `${dayLabel(picked)}: ${fmtMin(pickedStats?.focusSec ?? 0)}${pickedStats ? ` · ${countsLine(pickedStats)}` : ' · missed'}`
+                  ? `${dayLabel(picked)}: ${fmtMin(pickedStats?.focusSec ?? 0)}${pickedStats ? ` · ${countsLine(pickedStats)}` : picked < todayKey && picked >= startKey ? ' · missed' : ''}`
                   : 'Tap a day for details.'}
               </p>
               {picked && pickedTasks.length > 0 && (

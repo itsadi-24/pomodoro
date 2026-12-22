@@ -31,6 +31,7 @@ import { Quote } from '@/components/Quote';
 import { TimerDisplay } from '@/components/TimerDisplay';
 import { WorkingOn } from '@/components/WorkingOn';
 import { BottomBar } from '@/components/BottomBar';
+import { QuickCalendar } from '@/components/QuickCalendar';
 import { Toasts } from '@/components/Toasts';
 import { ShortcutSheet } from '@/components/ShortcutSheet';
 import { Drawer, closeDrawer, isDockedViewport, openDrawer, openTodayAndFocusInput, toggleDrawer, useDocked } from '@/components/Drawer';
@@ -269,6 +270,7 @@ export function TimerScreen() {
             miniTimer={mini.button}
             faded={hidden}
           />
+          <QuickCalendar todayKey={todayKey} faded={hidden} />
         </main>
         <Toasts />
       </div>

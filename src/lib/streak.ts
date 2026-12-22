@@ -1,5 +1,19 @@
-import { addDays } from './days';
+import { addDays, dayKey } from './days';
 import type { DayStats } from './stats';
+import type { SessionRecord, Task } from './types';
+
+/** Earliest local "YYYY-MM-DD" across recorded sessions and tasks (or `fallback` if none exist). */
+export function firstActivityDay(sessions: SessionRecord[], tasks: Task[], fallback: string): string {
+  let min = Infinity;
+  for (const s of sessions) {
+    if (s.startedAt > 0 && s.startedAt < min) min = s.startedAt;
+  }
+  for (const t of tasks) {
+    if (t.createdAt > 0 && t.createdAt < min) min = t.createdAt;
+    if (t.doneAt !== null && t.doneAt > 0 && t.doneAt < min) min = t.doneAt;
+  }
+  return Number.isFinite(min) ? dayKey(min) : fallback;
+}
 
 export function dayCounts(d: DayStats | undefined): boolean {
   return !!d && (d.focusSessions >= 1 || d.focusSec >= 900);

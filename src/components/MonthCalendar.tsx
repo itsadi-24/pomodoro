@@ -9,6 +9,8 @@ interface Props {
   todayKey: string;
   /** Keys that count toward the study streak. */
   streakDays?: Set<string>;
+  /** Earliest day the user started using the app; days before this are never marked missed. */
+  startKey?: string;
   selected?: string | null;
   onSelect?: (key: string) => void;
 }
@@ -16,7 +18,7 @@ interface Props {
 const HEADS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Monday-first month grid: focus minutes, streak hit/missed markers, and a mini goal bar per day. */
-export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, streakDays, selected, onSelect }: Props) {
+export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, streakDays, startKey, selected, onSelect }: Props) {
   return (
     <div>
       <div className="grid grid-cols-7 gap-1" role="grid" aria-label="Month calendar">
@@ -32,7 +34,8 @@ export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, 
           const other = Number(key.slice(5, 7)) - 1 !== month0;
           const pct = Math.min(100, goalMin > 0 ? (min / goalMin) * 100 : 0);
           const isStreak = !other && !future && Boolean(streakDays?.has(key));
-          const missed = !other && key < todayKey && min === 0 && !isStreak;
+          const beforeStart = Boolean(startKey && key < startKey);
+          const missed = !other && !beforeStart && key < todayKey && min === 0 && !isStreak;
           const isSelected = selected === key;
           const interactive = Boolean(onSelect && !other && !future);
           const cls = `flex aspect-square flex-col justify-between rounded-lg border p-1 text-left text-[10px] leading-tight transition ${
@@ -43,7 +46,7 @@ export function MonthCalendar({ weeks, month0, minutesByKey, goalMin, todayKey, 
                 : isStreak
                   ? 'border-emerald-400/30 bg-emerald-400/[0.06]'
                   : 'border-hairline bg-white/[0.03]'
-          } ${future ? 'opacity-40' : ''} ${other ? 'opacity-25' : ''} ${interactive ? 'ring-focus cursor-pointer hover:bg-white/[0.08]' : ''}`;
+          } ${future ? 'opacity-40' : beforeStart && !other ? 'opacity-50' : ''} ${other ? 'opacity-25' : ''} ${interactive ? 'ring-focus cursor-pointer hover:bg-white/[0.08]' : ''}`;
           const status = isStreak ? ', studied' : missed ? ', missed' : '';
           const body = (
             <>
