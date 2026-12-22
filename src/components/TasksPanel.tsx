@@ -158,12 +158,15 @@ function Group({ label, count, open, onToggle, children }: { label: string; coun
 function SyncNote() {
   const user = useAuth((s) => s.user);
   const syncing = useAuth((s) => s.syncing);
+  const error = useAuth((s) => s.error);
   return (
     <p className="px-2.5 text-xs text-faint">
       {user
         ? syncing
           ? 'Syncing…'
-          : `Synced as ${user.email}`
+          : error
+            ? 'Saved here. Not synced yet, will try again.'
+            : `Synced as ${user.email}`
         : isSupabaseConfigured()
           ? 'Saved in this browser. Sign in from Settings to sync.'
           : 'Saved in this browser.'}

@@ -19,11 +19,19 @@ export interface Photo {
   addedAt: number;
 }
 
+/** A cloud row as this device and the account last agreed on it; see lib/sync.ts. */
+export interface SyncBaseRow {
+  table: string;
+  id: string;
+  row: Record<string, unknown>;
+}
+
 class PomodoroDB extends Dexie {
   sessions!: Table<SessionRecord, string>;
   tracks!: Table<Track, string>;
   photos!: Table<Photo, string>;
   tasks!: Table<Task, string>;
+  syncBase!: Table<SyncBaseRow, [string, string]>;
 
   constructor() {
     super('pomodoro');
@@ -38,6 +46,9 @@ class PomodoroDB extends Dexie {
     });
     this.version(3).stores({
       tasks: 'id, order, done, status',
+    });
+    this.version(4).stores({
+      syncBase: '[table+id], table',
     });
   }
 }

@@ -8,6 +8,8 @@ import { dayKey } from '@/lib/days';
 import { useSettings, DEFAULT_SETTINGS } from '@/stores/settings';
 import { useTimer } from '@/stores/timer';
 import { usePlayer } from '@/stores/player';
+import { useAuth } from '@/hooks/useCloudSync';
+import { clearSyncBase } from '@/lib/sync';
 import { useTasks } from '@/stores/tasks';
 import { confirmDialog } from '@/stores/confirm';
 
@@ -20,6 +22,7 @@ const STORAGE_ERROR = 'Something went wrong saving — your browser storage may 
 
 /** Export, import (merge/replace) and reset. */
 export const DataPanel = memo(function DataPanel() {
+  const signedIn = useAuth((s) => s.user !== null);
   const [pending, setPending] = useState<Backup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export const DataPanel = memo(function DataPanel() {
       mode === 'replace' &&
       !(await confirmDialog({
         title: 'Replace all data with backup?',
-        message: 'Your current sessions, tasks, and YouTube links will be replaced.',
+        message: `Your current sessions, tasks, and YouTube links will be replaced${signedIn ? ', in your account and on your other devices too' : ''}.`,
         confirmLabel: 'Replace',
         destructive: true,
       }))
@@ -80,6 +83,7 @@ export const DataPanel = memo(function DataPanel() {
       useTimer.getState().recountToday(await db.sessions.toArray());
       setError(null);
       setStatus(`${mode === 'merge' ? 'Merged' : 'Replaced with'} ${pending.sessions.length} sessions`);
+      await followUpSync();
     } catch {
       setStatus(null);
       setError(STORAGE_ERROR);
@@ -87,10 +91,21 @@ export const DataPanel = memo(function DataPanel() {
     setPending(null);
   };
 
+  /**
+   * After a bulk change. Signed in, the account follows it. Signed out, forget the last sync, so
+   * that signing in later brings the account's data back instead of deleting it.
+   */
+  const followUpSync = async () => {
+    if (useAuth.getState().user) void useAuth.getState().syncNow();
+    else await clearSyncBase();
+  };
+
   const resetAll = async () => {
     const first = await confirmDialog({
-      title: 'Delete all local data?',
-      message: 'This removes all your sessions, tasks, music, and photos, and resets settings.',
+      title: 'Delete all data?',
+      message: `This removes all your sessions, tasks, music, and photos, and resets settings.${
+        signedIn ? ' It also deletes them from your account and your other devices. To clear only this browser, sign out first.' : ''
+      }`,
       confirmLabel: 'Continue',
       destructive: true,
     });
@@ -112,6 +127,7 @@ export const DataPanel = memo(function DataPanel() {
       await usePlayer.getState().load();
       setError(null);
       setStatus('Everything was reset');
+      await followUpSync();
     } catch {
       setStatus(null);
       setError(STORAGE_ERROR);

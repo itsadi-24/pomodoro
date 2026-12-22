@@ -75,7 +75,7 @@ export const usePlayer = create<PlayerStore>()(
         }
         if (added.length) {
           await db.tracks.bulkPut(added);
-          set((s) => ({ tracks: [...s.tracks, ...added] }));
+          set((s) => ({ tracks: [...s.tracks.filter((t) => !added.some((a) => a.id === t.id)), ...added] }));
         }
         return { rejected };
       },
@@ -92,7 +92,7 @@ export const usePlayer = create<PlayerStore>()(
           autoTitle: true,
         };
         await db.tracks.put(track);
-        set((s) => ({ tracks: [...s.tracks, track] }));
+        set((s) => ({ tracks: [...s.tracks.filter((t) => t.id !== track.id), track] }));
         return true;
       },
 

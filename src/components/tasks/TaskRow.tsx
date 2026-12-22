@@ -126,6 +126,12 @@ export function TaskRow({ task, count, today, showLabels, expanded, onExpand, on
 function TaskDetails({ task, onClose, onMoveUp, onMoveDown }: Pick<Props, 'task' | 'onMoveUp' | 'onMoveDown'> & { onClose: () => void }) {
   const { rename, setStatus, setPriority, setDueDate, setLabels, setEstimate, remove } = useTasks.getState();
   const [title, setTitle] = useState(task.title);
+  // Renamed elsewhere while open: show that, so leaving the field can't undo it.
+  const [seen, setSeen] = useState(task.title);
+  if (seen !== task.title) {
+    setSeen(task.title);
+    setTitle(task.title);
+  }
   const [labelDraft, setLabelDraft] = useState('');
   const cancelled = useRef(false);
   const labels = task.labels ?? [];

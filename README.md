@@ -1,6 +1,6 @@
 # Pomodoro
 
-A browser-only Pomodoro timer built with Next.js, in a dark "Night glass" look: a calm scene behind frosted-glass panels. Focus / short break / long break timer, tasks, background sounds and music, stats, and ten drawn scenes.
+A Pomodoro timer built with Next.js, in a dark "Night glass" look: a calm scene behind frosted-glass panels. Focus / short break / long break timer, tasks, background sounds and music, stats, and ten drawn scenes.
 
 ## Run
 
@@ -59,7 +59,7 @@ Keys are ignored while you are typing in a text field, and only ? works while th
 
 ## Your data
 
-Everything lives in this browser only: there is no server and no account. Clearing site data erases it, so use Export in Settings > Data regularly. Backups (version 2) hold your settings (but not whether a panel is open, or which one), sessions, tasks and YouTube links; version 1 backups still import. Import can merge or replace. Uploaded songs and photos are not included in the backup file.
+Everything is saved in this browser first and works without an account. Sign in under Settings > Account to sync sessions, tasks, YouTube links and settings between devices through Supabase (uploaded songs and photos never leave the browser). Edits made offline sync when you're back; if two devices change the same thing, separate changes are combined. Resetting or replacing data while signed in also changes your account; signed out, it changes only this browser. Without an account, clearing site data erases everything, so use Export in Settings > Data regularly. Backups (version 2) hold your settings (but not whether a panel is open, or which one), sessions, tasks and YouTube links; version 1 backups still import. Import can merge or replace. Uploaded songs and photos are not included in the backup file.
 
 ## Tests
 

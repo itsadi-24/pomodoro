@@ -32,15 +32,6 @@ interface TasksState {
   remove: (id: string) => Promise<void>;
 }
 
-let onUpsert: ((t: Task) => void) | null = null;
-let onRemove: ((id: string) => void) | null = null;
-
-/** Registers background cloud sync hooks for task mutations. */
-export function setTaskSyncHooks(hooks: { upsert: (t: Task) => void; remove: (id: string) => void } | null): void {
-  onUpsert = hooks?.upsert ?? null;
-  onRemove = hooks?.remove ?? null;
-}
-
 const clampEstimate = (n: number | null | undefined): number | null =>
   n == null || Number.isNaN(n) ? null : Math.min(12, Math.max(1, Math.round(n)));
 
@@ -66,19 +57,11 @@ const releaseIfCurrent = (id: string) => {
   if (timer.currentTaskId === id) timer.setTask(null);
 };
 
-/** Not persisted: Dexie is the source of truth (mirrored to Supabase when signed in). */
+/** Not persisted: Dexie is the source of truth (synced to the account when signed in; see useCloudSync). */
 export const useTasks = create<TasksState>()((set, get) => {
   const patch = async (id: string, changes: Partial<Task>) => {
     await db.tasks.update(id, changes);
-    let updated: Task | undefined;
-    set({
-      tasks: get().tasks.map((t) => {
-        if (t.id !== id) return t;
-        updated = { ...t, ...changes };
-        return updated;
-      }),
-    });
-    if (updated) onUpsert?.(updated);
+    set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, ...changes } : t)) });
   };
 
   return {
@@ -120,8 +103,8 @@ export const useTasks = create<TasksState>()((set, get) => {
         ...(meta?.labels?.length ? { labels: cleanLabels(meta.labels) } : {}),
       };
       await db.tasks.add(task);
-      set({ tasks: [...get().tasks, task].sort(byOrder) });
-      onUpsert?.(task);
+      // A sync may have reloaded the list since the write, with the new task in it.
+      set({ tasks: [...get().tasks.filter((t) => t.id !== task.id), task].sort(byOrder) });
       return task;
     },
 
@@ -162,7 +145,6 @@ export const useTasks = create<TasksState>()((set, get) => {
       });
       const updatedMap = new Map(updates.map((u) => [u.task.id, { ...u.task, labels: u.labels }]));
       set({ tasks: get().tasks.map((t) => updatedMap.get(t.id) ?? t) });
-      for (const u of updatedMap.values()) onUpsert?.(u);
     },
 
     deleteLabel: async (label) => {
@@ -179,7 +161,6 @@ export const useTasks = create<TasksState>()((set, get) => {
       });
       const updatedMap = new Map(updates.map((u) => [u.task.id, { ...u.task, labels: u.labels }]));
       set({ tasks: get().tasks.map((t) => updatedMap.get(t.id) ?? t) });
-      for (const u of updatedMap.values()) onUpsert?.(u);
     },
 
     toggleDone: async (id, now = Date.now()) => {
@@ -204,17 +185,14 @@ export const useTasks = create<TasksState>()((set, get) => {
       });
       const nextA = { ...a, order: b.order };
       const nextB = { ...b, order: a.order };
-      const next = tasks.map((t) => (t.id === a.id ? nextA : t.id === b.id ? nextB : t));
+      const next = get().tasks.map((t) => (t.id === a.id ? nextA : t.id === b.id ? nextB : t));
       set({ tasks: next.sort(byOrder) });
-      onUpsert?.(nextA);
-      onUpsert?.(nextB);
     },
 
     remove: async (id) => {
       await db.tasks.delete(id);
       set({ tasks: get().tasks.filter((t) => t.id !== id) });
       releaseIfCurrent(id);
-      onRemove?.(id);
     },
   };
 });
