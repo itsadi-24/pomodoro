@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { taskPriority, taskStatus, useTasks } from '@/stores/tasks';
 import { DatePicker } from '@/components/ui/DatePicker';
+import { Select } from '@/components/ui/Select';
 import { getDeadlineSummary } from '@/lib/reminders';
 import { useTimer } from '@/stores/timer';
 import { useSessions } from '@/hooks/useSessions';
@@ -52,12 +53,16 @@ const NEXT_STATUS: Record<TaskStatus, TaskStatus> = {
 const statusInfo = (s: TaskStatus) => STATUS_META.find((m) => m.id === s) ?? STATUS_META[1];
 const priorityInfo = (p: TaskPriority) => PRIORITY_META.find((m) => m.id === p) ?? PRIORITY_META[0];
 
-const chipCls = (active: boolean) =>
-  `ring-focus rounded-full border px-2 py-0.5 text-[11px] transition ${
-    active
-      ? 'border-[color-mix(in_oklab,var(--accent)_55%,transparent)] bg-[color-mix(in_oklab,var(--accent)_20%,transparent)] text-text'
-      : 'border-hairline bg-white/[0.03] text-faint hover:bg-white/[0.06] hover:text-muted'
-  }`;
+const DATE_FILTER_OPTIONS = [
+  { value: 'all', label: 'Any time' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'Last 7 days' },
+  { value: 'month', label: 'This month' },
+  { value: 'overdue', label: 'Overdue', tone: 'text-rose-300' },
+  { value: 'custom', label: 'Custom range' },
+] as const;
+
+type DateFilterMode = (typeof DATE_FILTER_OPTIONS)[number]['value'];
 
 /** Full Tasks view with status groups, priority, due date, labels, search, and filters — all synced to DB. */
 export const TasksPanel = memo(function TasksPanel() {
@@ -75,7 +80,7 @@ export const TasksPanel = memo(function TasksPanel() {
   const [filterStatus, setFilterStatus] = useState<TaskStatus | 'all'>('all');
   const [filterPriority, setFilterPriority] = useState<TaskPriority | 'all'>('all');
   const [filterLabel, setFilterLabel] = useState<string | null>(null);
-  const [filterDateMode, setFilterDateMode] = useState<'all' | 'today' | 'week' | 'month' | 'overdue' | 'custom'>('all');
+  const [filterDateMode, setFilterDateMode] = useState<DateFilterMode>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
@@ -232,96 +237,83 @@ export const TasksPanel = memo(function TasksPanel() {
         </button>
       </div>
 
-      {/* Inline filter strip */}
+      {/* Clean 2x2 dropdown filter strip */}
       {showFilters && (
-        <div className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-white/[0.03] p-3 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-faint">Status</span>
-            <button type="button" onClick={() => setFilterStatus('all')} className={chipCls(filterStatus === 'all')}>
-              All
-            </button>
-            {STATUS_META.map((m) => (
-              <button key={m.id} type="button" onClick={() => setFilterStatus(m.id)} className={chipCls(filterStatus === m.id)}>
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-faint">Priority</span>
-            <button type="button" onClick={() => setFilterPriority('all')} className={chipCls(filterPriority === 'all')}>
-              All
-            </button>
-            {PRIORITY_META.filter((p) => p.id !== 'none').map((p) => (
-              <button key={p.id} type="button" onClick={() => setFilterPriority(p.id)} className={chipCls(filterPriority === p.id)}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-faint">Date</span>
-            {(
-              [
-                ['all', 'All'],
-                ['today', 'Today'],
-                ['week', '7 days'],
-                ['month', 'This month'],
-                ['overdue', 'Overdue'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setFilterDateMode(id);
+        <div className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-white/[0.03] p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Select
+              ariaLabel="Filter by status"
+              prefix="Status:"
+              value={filterStatus}
+              onChange={setFilterStatus}
+              options={[
+                { value: 'all', label: 'All' },
+                ...STATUS_META.map((m) => ({ value: m.id, label: m.label, tone: m.dot })),
+              ]}
+            />
+            <Select
+              ariaLabel="Filter by priority"
+              prefix="Priority:"
+              align="right"
+              value={filterPriority}
+              onChange={setFilterPriority}
+              options={[
+                { value: 'all', label: 'All' },
+                ...PRIORITY_META.filter((p) => p.id !== 'none').map((p) => ({ value: p.id, label: p.label, tone: p.tone })),
+              ]}
+            />
+            <Select
+              ariaLabel="Filter by date"
+              prefix="Date:"
+              value={filterDateMode}
+              onChange={(val) => {
+                setFilterDateMode(val);
+                if (val !== 'custom') {
                   setDateFrom('');
                   setDateTo('');
-                }}
-                className={chipCls(filterDateMode === id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <DatePicker
-              value={dateFrom}
-              max={dateTo && dateTo < today ? dateTo : today}
-              placeholder="From"
-              ariaLabel="Filter from date"
-              onChange={(val) => {
-                const clampedFrom = val && val > today ? today : val;
-                setDateFrom(clampedFrom);
-                if (clampedFrom && dateTo && clampedFrom > dateTo) setDateTo(clampedFrom);
-                setFilterDateMode(clampedFrom || dateTo ? 'custom' : 'all');
+                }
               }}
+              options={[...DATE_FILTER_OPTIONS]}
             />
-            <span className="text-faint">→</span>
-            <DatePicker
-              value={dateTo}
-              min={dateFrom || undefined}
-              max={today}
-              placeholder="To"
+            <Select
+              ariaLabel="Filter by label"
+              prefix="Label:"
               align="right"
-              ariaLabel="Filter to date"
-              onChange={(val) => {
-                const clampedTo = val && val > today ? today : val;
-                setDateTo(clampedTo);
-                if (clampedTo && dateFrom && clampedTo < dateFrom) setDateFrom(clampedTo);
-                setFilterDateMode(dateFrom || clampedTo ? 'custom' : 'all');
-              }}
+              value={filterLabel ?? '__all__'}
+              onChange={(val) => setFilterLabel(val === '__all__' ? null : val)}
+              options={[
+                { value: '__all__', label: 'All' },
+                ...allLabels.map((l) => ({ value: l, label: `#${l}` })),
+              ]}
             />
           </div>
-          {allLabels.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-faint">Label</span>
-              <button type="button" onClick={() => setFilterLabel(null)} className={chipCls(filterLabel === null)}>
-                All
-              </button>
-              {allLabels.map((l) => (
-                <button key={l} type="button" onClick={() => setFilterLabel(filterLabel === l ? null : l)} className={chipCls(filterLabel === l)}>
-                  #{l}
-                </button>
-              ))}
+          {filterDateMode === 'custom' && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <DatePicker
+                value={dateFrom}
+                max={dateTo && dateTo < today ? dateTo : today}
+                placeholder="From"
+                ariaLabel="Filter from date"
+                onChange={(val) => {
+                  const clampedFrom = val && val > today ? today : val;
+                  setDateFrom(clampedFrom);
+                  if (clampedFrom && dateTo && clampedFrom > dateTo) setDateTo(clampedFrom);
+                }}
+              />
+              <span className="text-faint">→</span>
+              <DatePicker
+                value={dateTo}
+                min={dateFrom || undefined}
+                max={today}
+                placeholder="To"
+                align="right"
+                ariaLabel="Filter to date"
+                onChange={(val) => {
+                  const clampedTo = val && val > today ? today : val;
+                  setDateTo(clampedTo);
+                  if (clampedTo && dateFrom && clampedTo < dateFrom) setDateFrom(clampedTo);
+                }}
+              />
             </div>
           )}
           {activeFilterCount > 0 && (
@@ -335,7 +327,7 @@ export const TasksPanel = memo(function TasksPanel() {
                 setDateFrom('');
                 setDateTo('');
               }}
-              className="self-start text-[11px] text-faint underline underline-offset-2 hover:text-text"
+              className="self-end text-[11px] text-faint underline underline-offset-2 hover:text-text"
             >
               Clear filters
             </button>
@@ -385,26 +377,27 @@ export const TasksPanel = memo(function TasksPanel() {
         </div>
 
         {showComposerMeta && (
-          <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-white/[0.025] p-3 text-xs">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-[11px] text-faint">Status</span>
-              {STATUS_META.map((m) => (
-                <button key={m.id} type="button" onClick={() => setNewStatus(m.id)} className={chipCls(newStatus === m.id)}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-[11px] text-faint">Priority</span>
-              {PRIORITY_META.map((p) => (
-                <button key={p.id} type="button" onClick={() => setNewPriority(p.id)} className={chipCls(newPriority === p.id)}>
-                  {p.label}
-                </button>
-              ))}
+          <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-white/[0.025] p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Select
+                ariaLabel="New task status"
+                prefix="Status:"
+                value={newStatus}
+                onChange={setNewStatus}
+                options={STATUS_META.map((m) => ({ value: m.id, label: m.label, tone: m.dot }))}
+              />
+              <Select
+                ariaLabel="New task priority"
+                prefix="Priority:"
+                align="right"
+                value={newPriority}
+                onChange={setNewPriority}
+                options={PRIORITY_META.map((p) => ({ value: p.id, label: p.label, tone: p.tone }))}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <DatePicker value={newDue} onChange={setNewDue} ariaLabel="Due date" placeholder="Due date" />
-              <div className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-hairline bg-white/[0.04] px-2 py-0.5">
+              <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-hairline bg-white/[0.04] px-2.5 py-1">
                 <Tag className="size-3 shrink-0 text-faint" aria-hidden />
                 <input
                   type="text"
@@ -567,19 +560,22 @@ export const TasksPanel = memo(function TasksPanel() {
                                 }}
                                 className="w-full rounded-md border border-hairline bg-white/[0.04] px-2 py-1 text-xs text-text outline-none"
                               />
-                              <div className="flex flex-wrap items-center gap-1">
-                                {STATUS_META.map((m) => (
-                                  <button key={m.id} type="button" onClick={() => void setStatus(t.id, m.id)} className={chipCls(s === m.id)}>
-                                    {m.label}
-                                  </button>
-                                ))}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1">
-                                {PRIORITY_META.map((pm) => (
-                                  <button key={pm.id} type="button" onClick={() => void setPriority(t.id, pm.id)} className={chipCls(p === pm.id)}>
-                                    {pm.label}
-                                  </button>
-                                ))}
+                              <div className="grid grid-cols-2 gap-2">
+                                <Select
+                                  ariaLabel={`Status for ${t.title}`}
+                                  prefix="Status:"
+                                  value={s}
+                                  onChange={(val) => void setStatus(t.id, val)}
+                                  options={STATUS_META.map((m) => ({ value: m.id, label: m.label, tone: m.dot }))}
+                                />
+                                <Select
+                                  ariaLabel={`Priority for ${t.title}`}
+                                  prefix="Priority:"
+                                  align="right"
+                                  value={p}
+                                  onChange={(val) => void setPriority(t.id, val)}
+                                  options={PRIORITY_META.map((pm) => ({ value: pm.id, label: pm.label, tone: pm.tone }))}
+                                />
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <DatePicker

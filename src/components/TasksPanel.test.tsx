@@ -17,8 +17,10 @@ describe('TasksPanel', () => {
   it('adds a task with status, priority, due date, and labels, persisted to IndexedDB', async () => {
     render(<TasksPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Task options' }));
-    fireEvent.click(screen.getByRole('button', { name: 'In Progress' }));
-    fireEvent.click(screen.getByRole('button', { name: 'High' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New task status' }));
+    fireEvent.click(screen.getByRole('option', { name: 'In Progress' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New task priority' }));
+    fireEvent.click(screen.getByRole('option', { name: 'High' }));
     fireEvent.click(screen.getByRole('button', { name: 'Due date' }));
     fireEvent.click(screen.getByRole('button', { name: '2026-12-30' }));
     fireEvent.change(screen.getByLabelText('New task label'), { target: { value: 'study' } });
@@ -27,7 +29,7 @@ describe('TasksPanel', () => {
 
     expect(await screen.findByText('Finish essay')).toBeTruthy();
     expect(screen.getByText('#study')).toBeTruthy();
-    expect(screen.getByText('High', { selector: 'span' })).toBeTruthy();
+    expect(screen.getAllByText('High').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('2026-12-30')).toBeTruthy();
 
     const stored = await db.tasks.toArray();
@@ -52,7 +54,8 @@ describe('TasksPanel', () => {
 
     fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Backlog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by status' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Backlog' }));
     expect(screen.queryByText('Alpha task')).toBeNull();
     expect(screen.getByText('Beta task')).toBeTruthy();
   });
@@ -64,7 +67,8 @@ describe('TasksPanel', () => {
     await waitFor(() => expect(useTasks.getState().tasks[0].status).toBe('in_progress'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit details for Read chapter' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Urgent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Priority for Read chapter' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Urgent' }));
     await waitFor(() => expect(useTasks.getState().tasks[0].priority).toBe('urgent'));
   });
 
@@ -97,6 +101,8 @@ describe('TasksPanel', () => {
     render(<TasksPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by date' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Custom range' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter from date' }));
     fireEvent.click(screen.getByRole('button', { name: '2026-12-01' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter to date' }));
@@ -112,7 +118,8 @@ describe('TasksPanel', () => {
     expect((screen.getByRole('button', { name: '2026-12-15' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(window, { key: 'Escape' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by date' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Overdue' }));
     expect(screen.getByText('Old overdue task')).toBeTruthy();
     expect(screen.queryByText('Future task')).toBeNull();
 
