@@ -26,6 +26,7 @@ import { notify } from '@/lib/notify';
 import type { Mode, SessionRecord } from '@/lib/types';
 import { TopBar } from '@/components/TopBar';
 import { ModeTabs } from '@/components/ModeTabs';
+import { Quote } from '@/components/Quote';
 import { TimerDisplay } from '@/components/TimerDisplay';
 import { WorkingOn } from '@/components/WorkingOn';
 import { BottomBar } from '@/components/BottomBar';
@@ -226,13 +227,16 @@ export function TimerScreen() {
           streak={streak}
           drawerOpen={drawerOpen}
           onToggleDrawer={toggleDrawer}
+          fullscreen={fullscreen}
+          onToggleFullscreen={toggleFullscreen}
           onShortcuts={toggleSheet}
           faded={hidden}
         />
 
         <main className="flex flex-1 flex-col">
           <section className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-4 sm:gap-6">
-            <div data-faded={hidden} className="chrome">
+            <div data-faded={hidden} className="chrome flex flex-col items-center gap-4">
+              <Quote now={now} />
               <ModeTabs mode={timer.mode} counts={timer.todayCounts} onSelect={selectMode} />
             </div>
             <TimerDisplay remaining={remaining} planned={timer.plannedSec} variant={timerStyle} label={MODE_LABEL[timer.mode]} />

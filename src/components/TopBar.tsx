@@ -1,6 +1,6 @@
 'use client';
 
-import { Flame, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Flame, Maximize, Minimize, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { DRAWER_ID, DRAWER_TOGGLE_ID } from '@/components/Drawer';
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
   streak: number;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
   onShortcuts: () => void;
   /** Focus mode: faded out, still in the tab order. */
   faded: boolean;
@@ -48,7 +50,7 @@ function GoalRing({ pct }: { pct: number }) {
 }
 
 /** Wordmark left; today's focus time, goal ring, streak, shortcuts and the drawer toggle right. */
-export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, onShortcuts, faded }: Props) {
+export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, fullscreen, onToggleFullscreen, onShortcuts, faded }: Props) {
   const pct = goalMin > 0 ? Math.min(100, Math.round((todayMin / goalMin) * 100)) : 0;
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   return (
@@ -74,6 +76,19 @@ export function TopBar({ todayMin, goalMin, streak, drawerOpen, onToggleDrawer, 
         <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
         <button onClick={onShortcuts} aria-label="Keyboard shortcuts" title="Shortcuts (?)" className={`${iconBtn} hidden sm:grid`}>
           <span aria-hidden className="text-[15px] font-medium leading-none">?</span>
+        </button>
+        <button
+          onClick={onToggleFullscreen}
+          aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          aria-pressed={fullscreen}
+          title={fullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
+          className={iconBtn}
+        >
+          {fullscreen ? (
+            <Minimize className="size-[17px]" strokeWidth={1.75} aria-hidden />
+          ) : (
+            <Maximize className="size-[17px]" strokeWidth={1.75} aria-hidden />
+          )}
         </button>
         <button
           id={DRAWER_TOGGLE_ID}
